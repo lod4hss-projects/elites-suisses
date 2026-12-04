@@ -28,6 +28,7 @@
         <a href="#birthplaces" data-i18n="viz.map.t"></a>
         <a href="#education" data-i18n="viz.edu.t"></a>
         <a href="#organisations" data-i18n="viz.orgs.t"></a>
+        <a href="#books" data-i18n="viz.books.t"></a>
       </nav>
     </div>
   </section>
@@ -109,6 +110,20 @@
         <div class="chart" id="orgChart"></div>
         <p class="click-hint" data-i18n="viz.hint.orgs"></p>
         <div id="orgQuery"></div>
+      </article>
+
+      <article class="viz" id="books">
+        <div class="viz-head">
+          <div><p class="eyebrow">07</p><h2 data-i18n="viz.books.t"></h2><p data-i18n="viz.books.d"></p></div>
+          <div class="controls"><div class="seg" id="booksBody">
+            <button type="button" data-v="g80" aria-pressed="true" data-i18n="viz.books.g80"></button>
+            <button type="button" data-v="g81" aria-pressed="false" data-i18n="viz.books.g81"></button>
+            <button type="button" data-v="g79" aria-pressed="false" data-i18n="viz.books.g79"></button></div></div>
+        </div>
+        <div class="chart" id="booksChart"></div>
+        <p class="click-hint" data-i18n="viz.hint.books"></p>
+        <p class="note" data-i18n="viz.books.note"></p>
+        <div id="booksQuery"></div>
       </article>
 
     </div>
@@ -202,6 +217,26 @@ SELECT ?org ?label (COUNT(?m) AS ?n) WHERE {
 }
 GROUP BY ?org ?label
 ORDER BY DESC(?n)
+LIMIT 20`,
+
+  /* IdRef cuts off large answers without an error, so the persons are restricted to one body first. */
+  books: (body) => `${ES.IDREF_PREFIXES}
+# Federated query: books written by the members of a federal body, from Sudoc through IdRef
+# es:g80 Federal Council · es:g81 Council of States · es:g79 National Council
+SELECT ?person ?name (COUNT(DISTINCT ?book) AS ?n) WHERE {
+  {
+    SELECT DISTINCT ?person ?name ?idRef WHERE {
+      ?m sdh-slc:P2 es:${body} ; sdh-slc:P1 ?person .
+      ?person sdh-short:P9 ?name ; owl:sameAs ?idRef .
+      FILTER(CONTAINS(STR(?idRef), "idref.fr"))
+    }
+  }
+  SERVICE <https://data.idref.fr/sparql> {
+    ?book aut:aut ?idRef ; a bibo:Book .
+  }
+}
+GROUP BY ?person ?name
+ORDER BY DESC(?n) ?name
 LIMIT 20`,
 };
 
@@ -351,6 +386,19 @@ function drawOrgs() {
   ES.charts.hbar(el, state.orgs.map(r => ({ label: r.label, value: +r.n, href: ES.href('organisation.html?id=' + encodeURIComponent(ES.localId(r.org))) })));
 }
 
+/* ======================= 7 books ======================= */
+async function drawBooks() {
+  const el = document.getElementById('booksChart'), body = state.booksBody(), query = Q.books(body);
+  ES.queryBox(document.getElementById('booksQuery'), query);
+  ES.loading(el);
+  try {
+    const rows = await ES.sparql(query);
+    if (body !== state.booksBody()) return;
+    if (!rows.length) { el.innerHTML = `<div class="status">${ES.t('common.noresults')}</div>`; return; }
+    ES.charts.hbar(el, rows.map(r => ({ label: r.name, value: +r.n, href: ES.href('person.html?id=' + encodeURIComponent(ES.localId(r.person))) + '#booksPanel' })));
+  } catch (e) { if (body === state.booksBody()) ES.fail(el, e); }
+}
+
 /* ======================= wiring ======================= */
 function queryBoxes() {
   ES.queryBox(document.getElementById('compQuery'), Q.comp);
@@ -370,6 +418,7 @@ ES.init(() => {
   state.compMode = seg('compMode', drawComp);
   state.genMode = seg('genMode', drawGen);
   state.eduMode = seg('eduMode', drawEdu);
+  state.booksBody = seg('booksBody', drawBooks);
   document.getElementById('eduDegree').addEventListener('change', drawEdu);
   queryBoxes();
   initMap();
@@ -388,14 +437,15 @@ ES.init(() => {
   ES.sparql(Q.degrees).then(r => { state.degrees = r; fillDegrees(); }).catch(() => {});
   fillDegrees();
   drawEdu();
+  drawBooks();
 
   genderLegend('compLegend', 'comp', drawComp);
   genderLegend('genLegend', 'gen', drawGen);
   document.addEventListener('es:lang', () => {
     genderLegend('compLegend', 'comp', drawComp); genderLegend('genLegend', 'gen', drawGen);
-    queryBoxes(); drawComp(); drawWomen(); drawGen(); drawMap(); drawOrgs(); fillDegrees(); drawEdu();
+    queryBoxes(); drawComp(); drawWomen(); drawGen(); drawMap(); drawOrgs(); fillDegrees(); drawEdu(); drawBooks();
   });
-  ES.onResize(() => { drawComp(); drawWomen(); drawGen(); drawOrgs(); drawEdu(); });
+  ES.onResize(() => { drawComp(); drawWomen(); drawGen(); drawOrgs(); drawEdu(); drawBooks(); });
 });
 </script>
 </body>

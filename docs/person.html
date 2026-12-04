@@ -81,6 +81,20 @@ SELECT ?year ?degree ?discipline ?inst ?instLabel WHERE {
 ORDER BY ?year`,
 };
 
+/* Federated query: books written by the person, from the French union catalogue Sudoc through IdRef. */
+const BOOKS_Q = `${ES.IDREF_PREFIXES}
+SELECT ?book ?citation (MIN(?date) AS ?year) WHERE {
+  ${P} owl:sameAs ?idRef .
+  FILTER(CONTAINS(STR(?idRef), "idref.fr"))
+  SERVICE <https://data.idref.fr/sparql> {
+    ?book aut:aut ?idRef ; a bibo:Book ; dcterms:bibliographicCitation ?citation .
+    OPTIONAL { ?book dc:date ?date }
+  }
+}
+GROUP BY ?book ?citation
+ORDER BY ?year ?citation`;
+const BOOKS_SHORT = 10;
+
 const D = {};
 
 /* Links to LINDAS are not in the triplestore; see scripts/link_lindas.py. */
@@ -91,6 +105,25 @@ const lindasId = () => d3.csv('data/lindas_links.csv')
 function table(cols, rows) {
   return `<div class="table-wrap"><table class="data"><thead><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead>
     <tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+
+/* Filled after the rest of the page, because the answer depends on a second endpoint. */
+function renderBooks() {
+  const box = document.getElementById('books');
+  if (!box) return;
+  if (D.booksError) { box.innerHTML = `<p class="empty">${ES.t('person.books.error')}</p>`; return; }
+  if (!D.books) { ES.loading(box); return; }
+  document.getElementById('booksCount').innerHTML = `<span class="pill">${ES.fmt(D.books.length)}</span>`;
+  if (!D.books.length) { box.innerHTML = `<p class="empty">${ES.t('person.books.none')}</p>`; return; }
+  const rows = D.booksAll ? D.books : D.books.slice(0, BOOKS_SHORT);
+  /* Sudoc puts control characters around articles that are ignored in sorting. */
+  const clean = (s) => s.replace(/[\u0080-\u009f]/g, '').replace(/\s+/g, ' ').replace(/ ([,;:])(?= )/g, '$1').trim();
+  box.innerHTML = table([ES.t('col.year'), ES.t('col.book')],
+    rows.map(r => [ES.esc(ES.year(r.year)), `<a href="${ES.esc(r.book)}" target="_blank" rel="noopener">${ES.esc(clean(r.citation))}</a>`])) +
+    (rows.length < D.books.length ? `<button type="button" class="btn btn-sm" id="booksMore" style="margin-top:12px">${ES.t('person.books.all', { n: ES.fmt(D.books.length) })}</button>` : '') +
+    `<p class="note">${ES.t('person.books.note')}</p>`;
+  const more = document.getElementById('booksMore');
+  if (more) more.onclick = () => { D.booksAll = true; renderBooks(); };
 }
 
 function timeline(el, rows) {
@@ -152,6 +185,8 @@ function render() {
         ${edu.length ? table([ES.t('col.year'), ES.t('col.degree'), ES.t('col.discipline'), ES.t('col.institution')],
           edu.map(e => [ES.year(e.year), ES.esc(e.degree || ''), ES.esc(e.discipline || ''), e.inst ? ES.orgLink(e.inst, e.instLabel) : ''])) : none}
       </div>
+      ${links.some(l => l.key === 'idref') ? `<div class="panel" id="booksPanel" style="scroll-margin-top:90px"><h2>${ES.t('person.books')} <span id="booksCount"></span></h2>
+        <div id="books"></div><div id="booksQuery"></div></div>` : ''}
     </div>
     <aside>
       <div class="panel"><h2>${ES.t('person.facts')}</h2>
@@ -177,6 +212,8 @@ function render() {
   <div id="qbox"></div>`;
   timeline(document.getElementById('tl'), mand);
   ES.queryBox(document.getElementById('qbox'), Q.mandates);
+  renderBooks();
+  ES.queryBox(document.getElementById('booksQuery'), BOOKS_Q);
 }
 
 ES.init(async () => {
@@ -189,6 +226,11 @@ ES.init(async () => {
     keys.forEach((k, i) => D[k] = res[i]);
     D.lindas = lindas;
     render();
+    if (document.getElementById('books')) {
+      ES.sparql(BOOKS_Q).then(r => { D.books = [...r.filter(b => b.year), ...r.filter(b => b.book && !b.year)]; })
+        .catch(e => { console.error(e); D.booksError = true; }).then(renderBooks);
+      if (location.hash === '#booksPanel') document.getElementById('booksPanel').scrollIntoView({ behavior: 'instant' });
+    }
   } catch (e) { ES.fail(c, e); }
   document.addEventListener('es:lang', render);
   ES.onResize(() => timeline(document.getElementById('tl'), D.mandates || []));
