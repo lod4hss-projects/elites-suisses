@@ -1,0 +1,20 @@
+[
+  {
+    "kind": 2,
+    "language": "sparql",
+    "value": "SELECT *\nWHERE {\n\n    {?wikidataUri wdt:P1307 ?lindasUri}\n}\nlimit 10",
+    "metadata": {}
+  },
+  {
+    "kind": 2,
+    "language": "sparql",
+    "value": "SELECT (count(*) as ?num)\nWHERE {\n\n    {?wikidataUri wdt:P1307 ?lindasUri}\n}",
+    "metadata": {}
+  },
+  {
+    "kind": 2,
+    "language": "sparql",
+    "value": "#PREFIX owl: <>\nPREFIX crm: <http://www.cidoc-crm.org/cidoc-crm/>\nPREFIX wdt: <http://www.wikidata.org/prop/direct/>\n\nselect ?s ?wikidataUri\nwhere {\n    \n    \n    {?s a crm:E21;\n          owl:sameAs ?wikidataUri\n    }\n    \n\n    {SERVICE <https://query.wikidata.org/sparql>\n\n    {?wikidataUri wdt:P1307 ?lindasUri}\n\n    \n    }\n    }\nlimit 10",
+    "metadata": {}
+  }
+]

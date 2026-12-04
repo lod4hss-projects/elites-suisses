@@ -1,0 +1,116 @@
+[
+  {
+    "kind": 1,
+    "language": "markdown",
+    "value": "## Query the Ontop SPARQL Endpoint\n\n[September 2026] Test queries using the new Ontopo SPARQL Endpoint that converts in real time the PostgreSQL database data to RDF.\n\nThere are no named graphs in this dataset",
+    "metadata": {}
+  },
+  {
+    "kind": 2,
+    "language": "sparql",
+    "value": "## Alain Berset\nSELECT *\nwhere {\n    \n    # p88459\n    <https://elites-suisses.lod4hss.org/resource/p69819> ?p ?o.\n    OPTIONAL {?p rdfs:label ?pLabel}\n\n}\n\n",
+    "metadata": {}
+  },
+  {
+    "kind": 1,
+    "language": "markdown",
+    "value": "### Modify values in Mathesar -> Observe the change in Ontop Endpoint\n\nEmanuela Agustoni\n\nhttps://elites-suisses.lod4hss.org/resource/p85676\n",
+    "metadata": {}
+  },
+  {
+    "kind": 2,
+    "language": "sparql",
+    "value": "## Agustoni\nSELECT *\nwhere {\n    \n    # p88459\n    <https://elites-suisses.lod4hss.org/resource/p85676> ?p ?o.\n    OPTIONAL {?p rdfs:label ?pLabel}\n\n}\n\n",
+    "metadata": {}
+  },
+  {
+    "kind": 1,
+    "language": "markdown",
+    "value": "The ontology is also available\n\nYou can in ontop import an ongology from a file with`--facts`, respectively in Docker in the env variable `ONTOP_FACTS_FILE`",
+    "metadata": {}
+  },
+  {
+    "kind": 2,
+    "language": "sparql",
+    "value": "## Agustoni\nSELECT *\nwhere {\n    \n    # p88459\n    <https://elites-suisses.lod4hss.org/resource/p85676> a ?class.\n    OPTIONAL {?class rdfs:label ?classLabel}\n\n}\n\n",
+    "metadata": {}
+  },
+  {
+    "kind": 1,
+    "language": "markdown",
+    "value": "Die Ontologie ist im Graphen direkt vorhanden",
+    "metadata": {}
+  },
+  {
+    "kind": 2,
+    "language": "sparql",
+    "value": "SELECT *\nwhere {\n    \n    <https://sdhss.org/ontology/social-life-core/P23> ?p ?o.\n}\nLIMIT 10",
+    "metadata": {}
+  },
+  {
+    "kind": 2,
+    "language": "sparql",
+    "value": "PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>\nselect ?class (COUNT(*) AS ?number) ?classLabel\nwhere {\n\n    ?s a ?class .\n    OPTIONAL {?class rdfs:label ?classLabel} \n}\nGROUP BY ?class ?classLabel\nOrder by desc(?number)",
+    "metadata": {}
+  },
+  {
+    "kind": 2,
+    "language": "sparql",
+    "value": "PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>\nselect ?p (COUNT(*) AS ?number) ?pLabel\nwhere {\n\n    ?s ?p ?o .\n    OPTIONAL {?p rdfs:label ?pLabel} \n}\nGROUP BY ?p ?pLabel\nOrder by desc(?number)",
+    "metadata": {}
+  },
+  {
+    "kind": 2,
+    "language": "sparql",
+    "value": "PREFIX owl: <http://www.w3.org/2002/07/owl#>\nSELECT *\nWHERE {\n?s owl:sameAs ?o\nFILTER(contains(str(?o), 'wikida'))}\nLIMIT 10",
+    "metadata": {}
+  },
+  {
+    "kind": 2,
+    "language": "sparql",
+    "value": "select * where {\n    \n    {<https://swiss-elites.lod4hss.cloud/resource/p55864> ?p ?o .}\n    UNION\n    {?s ?p1 <https://swiss-elites.lod4hss.cloud/resource/p55864>}\n} limit 100",
+    "metadata": {}
+  },
+  {
+    "kind": 1,
+    "language": "markdown",
+    "value": "## Inspect persons properties",
+    "metadata": {}
+  },
+  {
+    "kind": 2,
+    "language": "sparql",
+    "value": "prefix sdh:<https://sdhss.org/ontology/core/>\nprefix crm: <http://www.cidoc-crm.org/cidoc-crm/>\n\nselect * where {\n    ?s a crm:E21;\n    \t?p ?o .\n    minus{?s ?p crm:E21}\n}\norder by ?s ?p\noffset 100\nlimit 10",
+    "metadata": {}
+  },
+  {
+    "kind": 2,
+    "language": "sparql",
+    "value": "prefix sdh:<https://sdhss.org/ontology/core/>\nprefix crm: <http://www.cidoc-crm.org/cidoc-crm/>\n\nselect * where {\n    ?pers a crm:E21.\n    ?pers ^crm:P98/sdh:P6 ?birth_place\n}\n# order by ?pers ?p ?s\noffset 3000\nlimit 10",
+    "metadata": {}
+  },
+  {
+    "kind": 2,
+    "language": "sparql",
+    "value": "PREFIX owl: <http://www.w3.org/2002/07/owl#>\nPREFIX sdh: <https://sdhss.org/ontology/core/>\nPREFIX crm: <http://www.cidoc-crm.org/cidoc-crm/>\nPREFIX geo: <http://www.opengis.net/ont/geosparql#>\nprefix xsd: <http://www.w3.org/2001/XMLSchema#>\n\nSELECT *\nWHERE {\n    ?pers a crm:E21.\n    ?pers ^crm:P98/sdh:P6 ?birth_place.\n    ?birth_place a sdh:C13 ;\n     <https://sdhss.org/ontology/shortcuts/P9> ?label ;\n     <https://sdhss.org/ontology/shortcuts/P14> ?point .\n\n  # Extract lat and long from WKT\n  bind(xsd:float(replace(str(?point), \"^[^0-9\\\\.-]*([-]?[0-9\\\\.]+) .*$\", \"$1\" )) as ?long )\n  bind(xsd:float(replace(str(?point), \"^.* ([-]?[0-9\\\\.]+)[^0-9\\\\.]*$\", \"$1\" )) as ?lat )\n\n  }\n  LIMIT 5\n\n",
+    "metadata": {}
+  },
+  {
+    "kind": 2,
+    "language": "sparql",
+    "value": "PREFIX owl: <http://www.w3.org/2002/07/owl#>\nPREFIX sdh: <https://sdhss.org/ontology/core/>\nPREFIX crm: <http://www.cidoc-crm.org/cidoc-crm/>\nPREFIX geo: <http://www.opengis.net/ont/geosparql#>\nprefix xsd: <http://www.w3.org/2001/XMLSchema#>\n\nSELECT ?birth_place ?label ?long ?lat (count(*) as ?number)\nWHERE {\n    ?pers a crm:E21.\n    ?pers ^crm:P98/sdh:P6 ?birth_place.\n    ?birth_place a sdh:C13 ;\n     <https://sdhss.org/ontology/shortcuts/P9> ?label ;\n     <https://sdhss.org/ontology/shortcuts/P14> ?point .\n\n  # Extract lat and long from WKT\n  bind(xsd:float(replace(str(?point), \"^[^0-9\\\\.-]*([-]?[0-9\\\\.]+) .*$\", \"$1\" )) as ?long )\n  bind(xsd:float(replace(str(?point), \"^.* ([-]?[0-9\\\\.]+)[^0-9\\\\.]*$\", \"$1\" )) as ?lat )\n\n    }\nGROUP BY ?birth_place ?label ?long ?lat\nLIMIT 10\n\n",
+    "metadata": {}
+  },
+  {
+    "kind": 2,
+    "language": "sparql",
+    "value": "PREFIX owl: <http://www.w3.org/2002/07/owl#>\nPREFIX sdh: <https://sdhss.org/ontology/core/>\nPREFIX crm: <http://www.cidoc-crm.org/cidoc-crm/>\nPREFIX geo: <http://www.opengis.net/ont/geosparql#>\nprefix xsd: <http://www.w3.org/2001/XMLSchema#>\nprefix sdh-short: <https://sdhss.org/ontology/shortcuts/>\n\nSELECT ?generation ?birth_place ?label ?long ?lat (count(*) as ?number)\nWHERE {\n    ?pers a crm:E21;\n            sdh-short:P2 ?birth.\n        FILTER (?birth != 0)   \n        \n    ?pers ^crm:P98/sdh:P6 ?birth_place.\n    ?birth_place a sdh:C13 ;\n     <https://sdhss.org/ontology/shortcuts/P9> ?label ;\n     <https://sdhss.org/ontology/shortcuts/P14> ?point .\n\n  # Extract lat and long from WKT\n  bind(xsd:float(replace(str(?point), \"^[^0-9\\\\.-]*([-]?[0-9\\\\.]+) .*$\", \"$1\" )) as ?long )\n  bind(xsd:float(replace(str(?point), \"^.* ([-]?[0-9\\\\.]+)[^0-9\\\\.]*$\", \"$1\" )) as ?lat )\n\n    BIND ( \n            IF (?birth < 1801, '1800_et_ante', \n                IF (?birth < 1826, '1801-1925',\n                    IF (?birth < 1851, '1826-1850',\n                        IF (?birth < 1876, '1851-1875', \n                            IF (?birth < 1901, '1876-1900', \n                            IF (?birth < 1926, '1901-1925', \n                            IF (?birth < 1951, '1926-1950', \n                            IF (?birth < 1976, '1951-1975', \n                            IF (?birth > 1975, '1976-...', 'none'))))))))\n                    ) AS ?generation\n        )\n\n    }\nGROUP BY ?generation ?birth_place ?label ?long ?lat\nORDER BY ?generation\nLIMIT 10\n\n",
+    "metadata": {}
+  },
+  {
+    "kind": 2,
+    "language": "sparql",
+    "value": "PREFIX owl: <http://www.w3.org/2002/07/owl#>\n        PREFIX sdh: <https://sdhss.org/ontology/core/>\n        PREFIX crm: <http://www.cidoc-crm.org/cidoc-crm/>\n        PREFIX geo: <http://www.opengis.net/ont/geosparql#>\n        prefix xsd: <http://www.w3.org/2001/XMLSchema#>\n        prefix sdh-short: <https://sdhss.org/ontology/shortcuts/>\n\n        SELECT ?generation ?birth_place ?label ?long ?lat (count(*) as ?number)\n        WHERE {\n            ?pers a crm:E21;\n                    sdh-short:P2 ?birth.\n                FILTER (?birth != 0)   \n                \n            ?pers ^crm:P98/sdh:P6 ?birth_place.\n            ?birth_place a sdh:C13 ;\n            <https://sdhss.org/ontology/shortcuts/P9> ?label ;\n            <https://sdhss.org/ontology/shortcuts/P14> ?point .\n\n        # Extract lat and long from WKT\n        bind(xsd:float(replace(str(?point), \"^[^0-9\\\\.-]*([-]?[0-9\\\\.]+) .*$\", \"$1\" )) as ?long )\n        bind(xsd:float(replace(str(?point), \"^.* ([-]?[0-9\\\\.]+)[^0-9\\\\.]*$\", \"$1\" )) as ?lat )\n\n            BIND ( \n                    IF (?birth < 1801, '1800_et_ante', \n                        IF (?birth < 1826, '1801-1925',\n                            IF (?birth < 1851, '1826-1850',\n                                IF (?birth < 1876, '1851-1875', \n                                    IF (?birth < 1901, '1876-1900', \n                                    IF (?birth < 1926, '1901-1925', \n                                    IF (?birth < 1951, '1926-1950', \n                                    IF (?birth < 1976, '1951-1975', \n                                    IF (?birth > 1975, '1976-...', 'none'))))))))\n                            ) AS ?generation\n                )\n\n            }\n        GROUP BY ?generation ?birth_place ?label ?long ?lat\n        ORDER BY ?generation",
+    "metadata": {}
+  }
+]

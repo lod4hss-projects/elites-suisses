@@ -14,13 +14,37 @@
   {
     "kind": 2,
     "language": "sparql",
-    "value": "### List available properties in the data graph\n\nSELECT DISTINCT ?p\nWHERE {\n    graph <https://swiss-elites.lod4hss.cloud/resource/> {\n        ?s ?p ?o\n    }\n}\n",
+    "value": "SELECT (COUNT(*) AS ?n) WHERE { GRAPH <http://www.openrdf.org/schema/sesame#nil> { ?s ?p ?o } }",
     "metadata": {}
   },
   {
     "kind": 2,
     "language": "sparql",
-    "value": "### Count the number of memberships per person.\n# larger number on top\n\nPREFIX sdh-short: <https://sdhss.org/ontology/shortcuts/>\nSELECT ?s ?s_label (count(*) as ?number)\nWHERE {\n    graph <https://swiss-elites.lod4hss.cloud/resource/> {\n        ?s <http://elites_suisses/ontology/memberOf> ?o;\n           <https://sdhss.org/ontology/shortcuts/P9> ?s_label\n    }\n}\nGROUP BY ?s ?s_label\nORDER BY DESC (?number)\nLIMIT 10\n",
+    "value": "SELECT (COUNT(*) AS ?n) \nWHERE {\n    ?s ?p ?o\n    MINUS {GRAPH ?g {?s ?p ?o}}\n}",
+    "metadata": {}
+  },
+  {
+    "kind": 2,
+    "language": "sparql",
+    "value": "PREFIX schema: <http://schema.org/>\n\nSELECT ?class (COUNT(DISTINCT ?instance) AS ?instanceCount)\nFROM <https://lindas.admin.ch/fch/curia>\nWHERE {\n    ?instance a ?class .\n}\n\nGROUP BY ?class\nORDER BY DESC(?instanceCount)\n",
+    "metadata": {}
+  },
+  {
+    "kind": 2,
+    "language": "sparql",
+    "value": "### List available properties in the data graph\n\nSELECT ?p ?pLabel (count(*) as ?numb)\nWHERE {\n    {graph <https://swiss-elites.lod4hss.cloud/resource/> {\n        ?s ?p ?o.\n        \n    }\n    }\n\n    OPTIONAL { ?p rdfs:label ?pLabel}\n}\nGROUP BY ?p ?pLabel\nORDER BY DESC(?numb)\n",
+    "metadata": {}
+  },
+  {
+    "kind": 2,
+    "language": "sparql",
+    "value": "### Count the number of memberships per person.\n# larger number on top\n\nPREFIX sdh-short: <https://sdhss.org/ontology/shortcuts/>\nSELECT ?s ?s_label (count(*) as ?number)\nWHERE {\n    graph <https://swiss-elites.lod4hss.org/resource/> {\n        ?s <http://elites_suisses/ontology/memberOf> ?o;\n           <https://sdhss.org/ontology/shortcuts/P9> ?s_label\n    }\n}\nGROUP BY ?s ?s_label\nORDER BY DESC (?number)\nLIMIT 10\n",
+    "metadata": {}
+  },
+  {
+    "kind": 2,
+    "language": "sparql",
+    "value": "",
     "metadata": {}
   },
   {
