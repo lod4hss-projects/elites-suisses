@@ -5,19 +5,22 @@ LINDAS (https://lindas.admin.ch) publishes the members of the Swiss Federal
 Assembly since 1848 as https://politics.ld.admin.ch/person/<id>, in the graph
 https://lindas.admin.ch/fch/curia. <id> is the identifier used by parlament.ch.
 
-Persons are linked in two steps, and only if the link is unique in both
+Persons are linked in three steps, and only if the link is unique in both
 directions:
 
   1. wikidata   Wikidata holds both identifiers: P1307 (Swiss parliament ID) and
                 P6231 (BDEL ID, the number in es:p<number>). The item is found
                 through P6231 or through owl:sameAs in our own graph.
-  2. name       For the remaining persons with a seat in the National Council or
+  2. parlament  The export of the source database in docs/data (30 January 2026)
+                has links to parlament.ch with the same identifier. They are not
+                in the triplestore.
+  3. name       For the remaining persons with a seat in the National Council or
                 the Council of States: same family name, same first given name,
                 same year of birth and of death (our graph has years only), same
                 chamber, and overlapping years in that chamber.
 
-Step 2 is also run on the persons already linked in step 1, as a test; the
-script prints how often both steps agree.
+Each later step is also run on the persons already linked, as a test; the script
+prints how often they agree.
 
 Writes docs/data/lindas_links.csv (person, lindas, method). Nothing is written
 to the triplestore. Python 3.9+, no dependencies:
@@ -33,7 +36,9 @@ import urllib.request
 from collections import defaultdict
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parent.parent / 'docs' / 'data' / 'lindas_links.csv'
+DATA = Path(__file__).resolve().parent.parent / 'docs' / 'data'
+OUT = DATA / 'lindas_links.csv'
+EXPORT = DATA / 'statements_20260130_wisski.ttl'
 
 ELITES = 'https://swiss-elites.lod4hss.cloud/wisski/endpoint/default_wisski_distillery_adapter'
 LINDAS = 'https://ld.admin.ch/query'
@@ -151,6 +156,19 @@ def by_wikidata(persons, items):
     return pairs
 
 
+def by_parlament(persons):
+    """owl:sameAs links of persons to parlament.ch in the Turtle export (a subject starts in column 1)."""
+    pairs, person = set(), None
+    with EXPORT.open(encoding='utf-8') as f:
+        for line in f:
+            if not line[0].isspace():
+                m = re.match(r'<[^>]*/resource/(p\d+)>', line)
+                person = m and m[1]
+            if person in persons:
+                pairs |= {(person, l) for l in re.findall(r'<https://www\.parlament\.ch/[^>]*CouncillorId=(\d+)>', line)}
+    return pairs
+
+
 def by_name(persons, lindas):
     index = defaultdict(list)
     for l, d in lindas.items():
@@ -167,22 +185,20 @@ def main():
     print(f'{len(persons)} persons in our graph, {len(sitting)} of them with a seat in the Federal Assembly')
     print(f'{len(lindas)} persons in LINDAS')
 
-    pairs = by_wikidata(persons, items)
-    missing = {(p, l) for p, l in pairs if l not in lindas}
-    step1, dropped1 = unique(pairs - missing)
-    print(f'step 1 (wikidata): {len(step1)} links, {len(dropped1)} ambiguous pairs dropped, '
-          f'{len(missing)} parliament IDs not in LINDAS')
+    links, taken = {}, {}
+    for method, pairs in (('wikidata', by_wikidata(persons, items)),
+                          ('parlament', by_parlament(persons)),
+                          ('name', by_name(persons, lindas))):
+        missing = {(p, l) for p, l in pairs if l not in lindas}
+        found, dropped = unique(pairs - missing)
+        agree = sum(links.get(p, ('',))[0] == l for p, l in found.items())
+        clash = sorted((p, l) for p, l in found.items() if links.get(p, (l,))[0] != l or taken.get(l, p) != p)
+        new = {p: l for p, l in found.items() if p not in links and l not in taken}
+        links.update({p: (l, method) for p, l in new.items()})
+        taken.update({l: p for p, l in new.items()})
+        print(f'{method}: {len(new)} new links, {agree} agree with earlier steps, {len(clash)} contradict {clash or ""}, '
+              f'{len(dropped)} ambiguous pairs dropped {sorted(dropped) or ""}, {len(missing)} parliament IDs not in LINDAS')
 
-    pairs = by_name(persons, lindas)
-    names, dropped2 = unique(pairs)
-    back = {l: p for p, l in step1.items()}
-    agree = sum(step1.get(p) == l for p, l in names.items())
-    clash = {(p, l) for p, l in names.items() if step1.get(p, l) != l or back.get(l, p) != p}
-    step2 = {p: l for p, l in names.items() if p not in step1 and l not in back}
-    print(f'step 2 (name): tested on step 1: {agree} agree, {len(clash)} contradict {sorted(clash) or ""}')
-    print(f'step 2 (name): {len(step2)} further links, {len(dropped2)} ambiguous pairs dropped {sorted(dropped2) or ""}')
-
-    links = {**{p: (l, 'name') for p, l in step2.items()}, **{p: (l, 'wikidata') for p, l in step1.items()}}
     print(f'total: {len(links)} links; {len(sitting & set(links))} of {len(sitting)} persons with a seat; '
           f'{len(lindas) - len(links)} LINDAS persons without link')
     with OUT.open('w', encoding='utf-8', newline='') as f:
