@@ -131,6 +131,7 @@ ORDER BY DESC(?n) ?name`;
   const load = (p, t) => ES.sparql(queryOf(t))
     /* An aggregate without any solution still returns one empty row; undated titles go to the end. */
     .then(r => r.filter(x => x.doc || x.person || x.mandate))
+    .then(r => [...new Map(r.map(x => [x.doc || x.person || x.mandate, x])).values()])   /* a title can have two citations */
     .then(r => { const dated = (x) => /^\d{4}/.test(x.year || ''); t.rows = t.kind ? r : [...r.filter(dated), ...r.filter(x => !dated(x)).map(x => ({ ...x, year: '' }))]; t.error = false; })
     .catch(e => { console.error(e); t.error = true; })
     .then(() => draw(p));
