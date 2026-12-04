@@ -83,6 +83,11 @@ ORDER BY ?year`,
 
 const D = {};
 
+/* Links to LINDAS are not in the triplestore; see scripts/link_lindas.py. */
+const lindasId = () => d3.csv('data/lindas_links.csv')
+  .then(rows => (rows.find(r => r.person === ID) || {}).lindas)
+  .catch(() => null);
+
 function table(cols, rows) {
   return `<div class="table-wrap"><table class="data"><thead><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead>
     <tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -126,6 +131,7 @@ function render() {
   const none = `<p class="empty">${ES.t('person.none')}</p>`;
   const uri = ES.NS + ID, unil = ES.unilUrl(uri);
   const links = ES.authorities(b.sameAs);
+  if (D.lindas) links.push(ES.authority('https://politics.ld.admin.ch/person/' + D.lindas));
 
   const mand = D.mandates || [];
   const edu = D.education || [];
@@ -179,8 +185,9 @@ ES.init(async () => {
   ES.loading(c);
   try {
     const keys = Object.keys(Q);
-    const res = await Promise.all(keys.map(k => ES.sparql(Q[k])));
+    const [lindas, ...res] = await Promise.all([lindasId(), ...keys.map(k => ES.sparql(Q[k]))]);
     keys.forEach((k, i) => D[k] = res[i]);
+    D.lindas = lindas;
     render();
   } catch (e) { ES.fail(c, e); }
   document.addEventListener('es:lang', render);

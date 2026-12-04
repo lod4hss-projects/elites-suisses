@@ -80,6 +80,7 @@ ES.authority = (uri) => {
   let m;
   if ((m = uri.match(/wikidata\.org\/(?:entity|wiki)\/(Q\d+)/))) return { uri, key: 'wikidata', name: 'Wikidata', id: m[1] };
   if ((m = uri.match(/idref\.fr\/(\d{8}[\dX])/))) return { uri, key: 'idref', name: 'IdRef', id: m[1] };
+  if ((m = uri.match(/politics\.ld\.admin\.ch\/person\/(\d+)/))) return { uri, key: 'lindas', name: 'LINDAS', id: m[1] };
   return { uri, key: '', name: uri.replace(/^https?:\/\//, '').split('/')[0], id: '' };
 };
 /* Space-separated GROUP_CONCAT of owl:sameAs targets → authorities, Wikidata first. */
