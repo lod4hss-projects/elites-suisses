@@ -1,6 +1,6 @@
 /* Panels of the person page that are filled by federated queries (IdRef/Sudoc, DNB, LINDAS, Wikidata).
 
-   ES.live(id, { idref, wikidata, parliament, onBirthplace }) returns { html, mount }: html is the markup of the
+   ES.live(id, { idref, wikidata, parliament, onLife }) returns { html, mount }: html is the markup of the
    (still hidden) panels, mount() fills them. The queries of one source run one after the other,
    so that a profile never sends more than one request per source at a time. */
 window.ES = window.ES || {};
@@ -82,12 +82,21 @@ SELECT ?person ?name (COUNT(DISTINCT ?doc) AS ?n) WHERE {
 GROUP BY ?person ?name
 ORDER BY DESC(?n) ?name`;
 
-  /* One query for three panels and the birthplace: relatives, advisors and students, awards, memberships and archives.
+  /* Labels from Wikidata: QLever is fast only if it returns the labels in all languages. Our endpoint drops the language
+     tags on the way, so the language comes as a value of its own, and the filter stands
+     outside the SERVICE block. Without !BOUND our endpoint moves it inside, which QLever rejects. */
+  const LANGUAGES = '"mul", "en", "fr", "de", "it"';
+  const rank = (l) => l === ES.lang ? 0 : ['mul', 'en', 'fr', 'de', 'it', ''].indexOf(l) + 1;
+
+  /* One query for three panels, the birthplace and the years of birth and death: relatives, advisors and students, awards, memberships and archives.
      QLever mirrors Wikidata; the Wikidata Query Service itself refuses requests from our endpoint. */
   const wikidata = () => `PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX p: <http://www.wikidata.org/prop/>
+PREFIX psv: <http://www.wikidata.org/prop/statement/value/>
+PREFIX wikibase: <http://wikiba.se/ontology#>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-# Relatives, doctoral advisors and students, awards, memberships, archives and birthplace, from Wikidata through QLever
-SELECT DISTINCT ?relation ?other ?label ?general ?person ?name WHERE {
+# Relatives, doctoral advisors and students, awards, memberships, archives, birthplace and life dates, from Wikidata through QLever
+SELECT DISTINCT ?relation ?other ?label ?language ?year ?person ?name WHERE {
   ${P} owl:sameAs ?item .
   FILTER(CONTAINS(STR(?item), "wikidata.org"))
   SERVICE <https://qlever.dev/api/wikidata> {
@@ -104,16 +113,59 @@ SELECT DISTINCT ?relation ?other ?label ?general ?person ?name WHERE {
     UNION { { ?item wdt:P40 ?other } UNION { ?other wdt:P22 ?item } UNION { ?other wdt:P25 ?item } BIND("child" AS ?relation) }
     UNION { { ?item wdt:P3373 ?other } UNION { ?other wdt:P3373 ?item } BIND("sibling" AS ?relation) }
     UNION { { ?item wdt:P1038 ?other } UNION { ?other wdt:P1038 ?item } BIND("relative" AS ?relation) }
-    OPTIONAL { ?other rdfs:label ?label . FILTER(LANG(?label) = "${ES.lang}") }
-    OPTIONAL { ?other rdfs:label ?general . FILTER(LANG(?general) IN ("mul", "en")) }
+    UNION { ?item p:P569 ?birth . ?birth a wikibase:BestRank ; psv:P569 ?born . ?born wikibase:timeValue ?date ; wikibase:timePrecision ?precision .
+      FILTER(?precision >= 9) BIND(YEAR(?date) AS ?year) BIND("born" AS ?relation) BIND(?item AS ?other) }
+    UNION { ?item p:P570 ?death . ?death a wikibase:BestRank ; psv:P570 ?died . ?died wikibase:timeValue ?date ; wikibase:timePrecision ?precision .
+      FILTER(?precision >= 9) BIND(YEAR(?date) AS ?year) BIND("died" AS ?relation) BIND(?item AS ?other) }
+    ?other rdfs:label ?label . BIND(LANG(?label) AS ?language)
   }
+  FILTER(!BOUND(?language) || ?language IN (${LANGUAGES}))
   OPTIONAL { ?person owl:sameAs ?other ; a crm:E21 ; sdh-short:P9 ?name }
 }`;
+  /* Articles, obituaries, encyclopaedia entries: one row for each title, kind, journal and date. */
+  const articles = () => `PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+# Articles and other texts about the person (P921 main subject) and the entry in the Historical Dictionary of Switzerland (P902), from Wikidata through QLever
+SELECT DISTINCT ?doc ?field ?text ?language ?type WHERE {
+  ${P} owl:sameAs ?item .
+  FILTER(CONTAINS(STR(?item), "wikidata.org"))
+  SERVICE <https://qlever.dev/api/wikidata> {
+    { ?doc wdt:P921 ?item ; rdfs:label ?text . BIND("title" AS ?field) }
+    UNION { ?doc wdt:P921 ?item ; wdt:P31 ?type . ?type rdfs:label ?text . BIND("kind" AS ?field) }
+    UNION { ?doc wdt:P921 ?item ; wdt:P1433 ?journal . ?journal rdfs:label ?text . BIND("container" AS ?field) }
+    UNION { ?doc wdt:P921 ?item ; wdt:P577 ?text . BIND("date" AS ?field) }
+    UNION { ?item wdt:P902 ?text . BIND(?item AS ?doc) BIND("hls" AS ?field) }
+    BIND(LANG(?text) AS ?language)
+  }
+  FILTER(!BOUND(?language) || ?language IN ("", ${LANGUAGES}))
+}`;
+  /* Portraits, busts and other pictures of the person are not literature. */
+  const PICTURES = /\/(Q3305213|Q860861|Q241045|Q125191|Q93184|Q11060274|Q179700|Q838948|Q4502142|Q11835431)$/;
+  const texts = (rows) => {
+    const docs = new Map();
+    rows.filter(r => r.doc).forEach(r => {
+      const d = docs.get(r.doc + (r.field === 'hls')) || { fields: {}, uri: r.doc };
+      docs.set(r.doc + (r.field === 'hls'), d);
+      if (PICTURES.test(r.type || '')) d.picture = true;
+      const old = d.fields[r.field];
+      if (!old || rank(r.language) < rank(old.language)) d.fields[r.field] = r;
+    });
+    const text = (d, k) => (d.fields[k] || {}).text || '';
+    return [...docs.values()].filter(d => !d.picture).map(d => d.fields.hls
+      ? { hls: 1, doc: `https://hls-dhs-dss.ch/${ES.lang === 'fr' ? 'fr' : 'de'}/articles/${text(d, 'hls').padStart(6, '0')}/`, year: '', title: ES.t('person.about.hls'), imprint: ES.t('person.about.entry') }
+      : { hls: 0, doc: d.uri, year: text(d, 'date').slice(0, 4), title: text(d, 'title') || d.uri.split('/').pop(), imprint: [text(d, 'container'), text(d, 'kind')].filter(Boolean).join(', ') })
+      .sort((a, b) => b.hls - a.hls || (a.year || '9999').localeCompare(b.year || '9999') || a.title.localeCompare(b.title, ES.lang));
+  };
   /* Each person or thing once per panel group; "parent" only if it is not known whether father or mother. */
-  const relations = (...keep) => (rows) => [...new Map(rows.filter(r => keep.includes(r.relation)
-      && !(r.relation === 'parent' && rows.some(x => x.other === r.other && /^(father|mother)$/.test(x.relation))))
-    .map(r => [r.relation + r.other, { ...r, label: r.name || r.label || r.general || r.other.split('/').pop() }])).values()]
-    .sort((a, b) => keep.indexOf(a.relation) - keep.indexOf(b.relation) || a.label.localeCompare(b.label, ES.lang));
+  const relations = (...keep) => (rows) => {
+    const best = new Map();
+    rows.filter(r => keep.includes(r.relation) && !(r.relation === 'parent' && rows.some(x => x.other === r.other && /^(father|mother)$/.test(x.relation)))).forEach(r => {
+      const old = best.get(r.relation + r.other);
+      if (!old || rank(r.language) < rank(old.language)) best.set(r.relation + r.other, r);
+    });
+    return [...best.values()].map(r => ({ ...r, label: r.name || r.label }))
+      .sort((a, b) => keep.indexOf(a.relation) - keep.indexOf(b.relation) || a.label.localeCompare(b.label, ES.lang));
+  };
 
   const PANELS = [
     { key: 'books', tabs: [
@@ -121,7 +173,8 @@ SELECT DISTINCT ?relation ?other ?label ?general ?person ?name WHERE {
       { name: 'DNB', source: 'wikidata', query: dnb('Titles written by the person', '{ ?doc aut:aut ?gnd } UNION { ?doc dcterms:creator ?gnd }') }] },
     { key: 'about', tabs: [
       { name: 'Sudoc', source: 'idref', query: sudoc('Literature about the person', '?doc dcterms:subject ?idRef') },
-      { name: 'DNB', source: 'wikidata', query: dnb('Literature about the person', '?doc dcterms:subject ?gnd .') }] },
+      { name: 'DNB', source: 'wikidata', query: dnb('Literature about the person', '?doc dcterms:subject ?gnd .') },
+      { name: 'Wikidata', source: 'wiki', query: articles, pick: texts }] },
     { key: 'theses', tabs: [
       { name: 'Sudoc', source: 'idref', query: sudoc('Theses supervised by the person', '?doc aut:ths ?idRef') }] },
     { key: 'kin', tabs: [{ name: 'Wikidata', source: 'wiki', query: wikidata, kind: 'relations', pick: relations('father', 'mother', 'parent', 'spouse', 'child', 'sibling', 'relative') }] },
@@ -177,11 +230,17 @@ SELECT DISTINCT ?relation ?other ?label ?general ?person ?name WHERE {
   /* The other endpoints sometimes refuse a single request, so there is one more try after a pause. */
   const ask = (query) => ES.sparql(query).catch(() => new Promise(r => setTimeout(r, 4000)).then(() => ES.sparql(query)));
   const load = (p, t) => ask(queryOf(t))
-    .then(r => { if (t.source === 'wiki' && has.onBirthplace) has.onBirthplace(relations('birthplace')(r)[0]); return r; })
+    .then(r => {
+      if (t.query === wikidata && has.onLife) {
+        const years = (k) => [...new Set(r.filter(x => x.relation === k && x.year).map(x => String(+x.year)))];
+        has.onLife({ item: (r.find(x => x.relation === 'born' || x.relation === 'died') || {}).other, place: relations('birthplace')(r)[0], born: years('born'), died: years('died') });
+      }
+      return r;
+    })
     /* An aggregate without any solution still returns one empty row; undated titles go to the end. */
     .then(r => t.pick ? t.pick(r) : r.filter(x => x.doc || x.person || x.mandate))
     .then(r => t.pick ? r : [...new Map(r.map(x => [x.doc || x.person || x.mandate, x])).values()])   /* a title can have two citations */
-    .then(r => { const dated = (x) => /^\d{4}/.test(x.year || ''); t.rows = t.kind ? r : [...r.filter(dated), ...r.filter(x => !dated(x)).map(x => ({ ...x, year: '' }))]; t.error = false; })
+    .then(r => { const dated = (x) => /^\d{4}/.test(x.year || ''); t.rows = t.kind || t.pick ? r : [...r.filter(dated), ...r.filter(x => !dated(x)).map(x => ({ ...x, year: '' }))]; t.error = false; })
     .catch(e => { console.error(e); t.error = true; })
     .then(() => {
       draw(p);

@@ -137,7 +137,14 @@ function render() {
 
   live ||= ES.live(ID, { idref: links.some(l => l.key === 'idref'), wikidata: links.some(l => l.key === 'wikidata'),
     parliament: (D.mandates || []).some(m => /g(79|81)$/.test(m.org)),
-    onBirthplace: (place) => {   /* only if our graph has none */
+    onLife: ({ item, place, born, died }) => {
+      /* years of birth and death only if Wikidata has another one or our graph has none */
+      [['born', born, b.birth], ['died', died, b.death]].forEach(([id, years, own]) => {
+        const el = document.getElementById(id);
+        if (!el || !years.length || years.includes(ES.year(own))) return;
+        el.innerHTML = `${ES.year(own) || ''}${ES.year(own) ? '<br>' : ''}<a class="source" href="${ES.esc(item)}" target="_blank" rel="noopener">Wikidata: ${years.map(ES.esc).join(' / ')}</a>`;
+      });
+      /* place of birth only if our graph has none */
       const el = document.getElementById('birthplace');
       if (el && place && !((D.birth || [])[0] || {}).placeLabel) el.innerHTML = `<a href="${ES.esc(place.other)}" target="_blank" rel="noopener">${ES.esc(place.label)}</a><br><small class="source">Wikidata</small>`;
     } });
@@ -166,8 +173,8 @@ function render() {
     <aside>
       <div class="panel"><h2>${ES.t('person.facts')}</h2>
         <ul class="facts">
-          <li><span>${ES.t('person.born')}</span><span>${ES.year(b.birth) || '–'}</span></li>
-          <li><span>${ES.t('person.died')}</span><span>${ES.year(b.death) || '–'}</span></li>
+          <li><span>${ES.t('person.born')}</span><span id="born">${ES.year(b.birth) || '–'}</span></li>
+          <li><span>${ES.t('person.died')}</span><span id="died">${ES.year(b.death) || '–'}</span></li>
           <li><span>${ES.t('person.gender')}</span><span>${ES.genderPill(b.gender) || '–'}</span></li>
           <li><span>${ES.t('person.birthplace')}</span><span id="birthplace">${ES.esc(birth.placeLabel || '–')}</span></li>
         </ul>
