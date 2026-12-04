@@ -1,6 +1,6 @@
-/* Panels of the person page that are filled by federated queries (IdRef/Sudoc, DNB, LINDAS).
+/* Panels of the person page that are filled by federated queries (IdRef/Sudoc, DNB).
 
-   ES.live(id, { idref, wikidata, lindas }) returns { html, mount }: html is the markup of the
+   ES.live(id, { idref, wikidata }) returns { html, mount }: html is the markup of the
    (still hidden) panels, mount() fills them. The queries of one source run one after the other,
    so that a profile never sends more than one request per source at a time. */
 window.ES = window.ES || {};
@@ -45,21 +45,6 @@ SELECT ?doc ?title (SAMPLE(?sub) AS ?subtitle) (SAMPLE(?pub) AS ?imprint) (MIN(?
 GROUP BY ?doc ?title
 ORDER BY ?year ?title`;
 
-  /* LINDAS has its own identifiers, see scripts/link_lindas.py. */
-  const interests = () => `PREFIX schema: <http://schema.org/>
-# Interests declared by the member of parliament, from LINDAS
-SELECT ?mandate ?organisation ?paid ?function WHERE {
-  SERVICE <https://ld.admin.ch/query> {
-    GRAPH <https://lindas.admin.ch/fch/curia> {
-      ?mandate schema:member <https://politics.ld.admin.ch/person/${has.lindas}> ; schema:memberOf ?org .
-      ?org a schema:LobbyOrganization ; schema:name ?organisation .
-      OPTIONAL { ?mandate schema:hasSalary ?paid }
-      OPTIONAL { ?mandate schema:additionalType/schema:name ?function . FILTER(LANG(?function) = "${ES.lang}") }
-    }
-  }
-}
-ORDER BY ?organisation`;
-
   const coauthors = `${ES.IDREF_PREFIXES}
 # Persons of our graph who wrote at least one document together with the person, from Sudoc through IdRef
 SELECT ?person ?name (COUNT(DISTINCT ?doc) AS ?n) WHERE {
@@ -84,10 +69,8 @@ ORDER BY DESC(?n) ?name`;
     { key: 'theses', tabs: [
       { name: 'Sudoc', source: 'idref', query: sudoc('Theses supervised by the person', '?doc aut:ths ?idRef') }] },
     { key: 'coauthors', tabs: [{ name: 'Sudoc', source: 'idref', query: coauthors, kind: 'persons' }] },
-    { key: 'interests', tabs: [{ name: 'LINDAS', source: 'lindas', query: interests, kind: 'interests' }] },
   ].map(p => ({ ...p, tabs: p.tabs.filter(t => has[t.source]), active: 0, all: false })).filter(p => p.tabs.length);
 
-  const queryOf = (t) => typeof t.query === 'function' ? t.query() : t.query;
   const table = (cols, rows) => `<div class="table-wrap"><table class="data"><thead><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead>
     <tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   /* The catalogues put control characters around articles that are ignored in sorting. */
@@ -97,8 +80,6 @@ ORDER BY DESC(?n) ?name`;
     documents: (rows) => table([ES.t('col.year'), ES.t('col.book')], rows.map(r =>
       [ES.esc(ES.year(r.year)), `<a href="${ES.esc(r.doc)}" target="_blank" rel="noopener">${ES.esc(citation(r))}</a>`])),
     persons: (rows) => table([ES.t('col.name'), ES.t('col.documents')], rows.map(r => [ES.personLink(r.person, r.name), ES.fmt(r.n)])),
-    interests: (rows) => table([ES.t('col.org'), ES.t('col.function'), ES.t('col.paid')], rows.map(r =>
-      [ES.esc(r.organisation), ES.esc(r.function || ''), r.paid === 'true' ? ES.t('person.interests.paid') : r.paid === 'false' ? ES.t('person.interests.unpaid') : ''])),
   };
 
   function draw(p) {
@@ -125,15 +106,15 @@ ORDER BY DESC(?n) ?name`;
       if (more) more.onclick = () => { p.all = true; draw(p); };
     }
     el.querySelector('.note').textContent = ES.t(`person.${p.key}.note`);
-    ES.queryBox(el.querySelector('.live-query'), queryOf(t));
+    ES.queryBox(el.querySelector('.live-query'), t.query);
   }
 
   /* The other endpoints sometimes refuse a single request, so there is one more try after a pause. */
   const ask = (query) => ES.sparql(query).catch(() => new Promise(r => setTimeout(r, 4000)).then(() => ES.sparql(query)));
-  const load = (p, t) => ask(queryOf(t))
+  const load = (p, t) => ask(t.query)
     /* An aggregate without any solution still returns one empty row; undated titles go to the end. */
-    .then(r => r.filter(x => x.doc || x.person || x.mandate))
-    .then(r => [...new Map(r.map(x => [x.doc || x.person || x.mandate, x])).values()])   /* a title can have two citations */
+    .then(r => r.filter(x => x.doc || x.person))
+    .then(r => [...new Map(r.map(x => [x.doc || x.person, x])).values()])   /* a title can have two citations */
     .then(r => { const dated = (x) => /^\d{4}/.test(x.year || ''); t.rows = t.kind ? r : [...r.filter(dated), ...r.filter(x => !dated(x)).map(x => ({ ...x, year: '' }))]; t.error = false; })
     .catch(e => { console.error(e); t.error = true; })
     .then(() => draw(p));
@@ -145,10 +126,7 @@ ORDER BY DESC(?n) ?name`;
       <div class="live-rows"></div><p class="note"></p><div class="live-query"></div></div>`).join(''),
     mount() {
       PANELS.forEach(draw);
-      if (started) {   /* after a change of language: only LINDAS has texts per language */
-        PANELS.forEach(p => p.tabs.filter(t => t.kind === 'interests').forEach(t => load(p, t)));
-        return;
-      }
+      if (started) return;
       started = true;
       const queue = {};
       PANELS.forEach(p => p.tabs.forEach(t => { queue[t.source] = (queue[t.source] || Promise.resolve()).then(() => load(p, t)); }));
