@@ -18,6 +18,13 @@ PREFIX sdh-sls: <https://sdhss.org/ontology/social-life-specific/>
 PREFIX es: <https://elites-suisses.lod4hss.org/resource/>
 `;
 
+/* Extra prefixes for federated queries to IdRef / Sudoc (https://data.idref.fr/sparql). */
+ES.IDREF_PREFIXES = `PREFIX aut: <http://id.loc.gov/vocabulary/relators/>
+PREFIX bibo: <http://purl.org/ontology/bibo/>
+PREFIX dc: <http://purl.org/dc/elements/1.1/>
+PREFIX dcterms: <http://purl.org/dc/terms/>
+`;
+
 /* Build a full query: prefixes + FROM clause inserted before the first WHERE. */
 ES.q = function (body) {
   return ES.PREFIXES + body.trim().replace(/\bWHERE\s*\{/i, `FROM <${ES.GRAPH}>\nWHERE {`);
