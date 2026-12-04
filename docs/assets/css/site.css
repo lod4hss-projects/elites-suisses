@@ -327,7 +327,7 @@ table.data a:hover { text-decoration: underline; }
 .facts li span:last-child { text-align: right; }
 .panel { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 1.3rem; box-shadow: var(--shadow); margin-bottom: 20px; }
 .panel h2 { font-size: 1.25rem; margin-bottom: .8rem; }
-.facts .source { color: var(--muted); font-size: .72rem; }
+.facts .source, .data .source { color: var(--muted); font-size: .72rem; }
 .live { scroll-margin-top: 90px; }
 .live-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: .4rem 1rem; margin-bottom: .8rem; }
 .live-head h2 { margin: 0; }

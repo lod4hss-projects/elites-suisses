@@ -153,6 +153,36 @@ function family() {
     ${D.wiki && D.wiki.ok && D.wiki.kin.length ? `<p class="note">${ES.t('person.family.note')}</p>` : ''}` : `<p class="empty">${ES.t('person.none')}</p>`;
 }
 
+/* Our degrees with a pill "Wikidata" if Wikidata names the same school, with its years, degree and subject below;
+   schools that only Wikidata knows follow at the end. */
+function education() {
+  const edu = D.education || [], found = edu.map(() => []), rest = [];
+  const doctor = (degree) => /do[ck]t|ph\.? ?d/i.test(degree || '');
+  (D.schools || []).forEach(s => {
+    const same = edu.map((e, i) => i).filter(i => edu[i].inst && ES.sameSchool(edu[i].instLabel, s.names));
+    if (!same.length) { rest.push(s); return; }
+    same.forEach(i => found[i].push({ school: s.school }));
+    /* several degrees of one school: the details go to the one with the nearest year */
+    const gap = (i) => ES.year(edu[i].year) && (s.to || s.from) ? Math.abs(edu[i].year - (s.to || s.from)) : 999;
+    const i = same.reduce((a, b) => gap(b) < gap(a) ? b : a);
+    const text = [s.year === ES.year(edu[i].year) ? '' : s.year, doctor(s.degree) && doctor(edu[i].degree) ? '' : s.degree, s.discipline].filter(Boolean).join(', ');
+    if (text) found[i].push({ school: s.school, text });
+  });
+  const small = (t) => t ? `<span class="source">${ES.esc(t)}</span>` : '';
+  const rows = edu.map((e, i) => {
+    const pill = found[i].find(f => !f.text);
+    return [ES.year(e.year), ES.esc(e.degree || ''), ES.esc(e.discipline || ''), (e.inst ? ES.orgLink(e.inst, e.instLabel) : '')
+      + (pill ? ` <a class="pill wd" href="${ES.esc(pill.school)}" target="_blank" rel="noopener">Wikidata</a>` : '')
+      + found[i].filter(f => f.text).map(f => `<br>${wikiLink(f.school, f.text)}`).join('')];
+  }).concat(rest.map(s => [small(s.year), small(s.degree), small(s.discipline), wikiLink(s.school, s.label)]));
+  return rows.length ? table([ES.t('col.year'), ES.t('col.degree'), ES.t('col.discipline'), ES.t('col.institution')], rows)
+    + ((D.schools || []).length ? `<p class="note">${ES.t('person.education.note')}</p>` : '') : `<p class="empty">${ES.t('person.none')}</p>`;
+}
+function showSchools(query) {
+  document.getElementById('education').innerHTML = education();
+  if (D.schools.length) ES.queryBox(document.getElementById('educationQuery'), query);
+}
+
 function showWikidata() {
   const w = D.wiki, b = D.base[0];
   document.getElementById('family').innerHTML = family();
@@ -188,10 +218,10 @@ function render() {
 
   live ||= ES.live(ID, { idref: links.some(l => l.key === 'idref'), wikidata: links.some(l => l.key === 'wikidata'),
     parliament: (D.mandates || []).some(m => /g(79|81)$/.test(m.org)),
-    onWikidata: (w) => { D.wiki = w; w.ok = plausible(w, b); showWikidata(); return w.ok; } });
+    onWikidata: (w) => { D.wiki = w; w.ok = plausible(w, b); showWikidata(); return w.ok; },
+    onSchools: (schools, query) => { D.schools = schools; showSchools(query); } });
 
   const mand = D.mandates || [];
-  const edu = D.education || [];
 
   c.innerHTML = `<div class="profile-grid">
     <div>
@@ -201,8 +231,7 @@ function render() {
           mand.map(m => [ES.orgLink(m.org, m.label), `<span class="pill">${ES.typeLabel(m.type)}</span>`, ES.year(m.start), ES.year(m.end)])) : none}
       </div>
       <div class="panel"><h2>${ES.t('person.education')}</h2>
-        ${edu.length ? table([ES.t('col.year'), ES.t('col.degree'), ES.t('col.discipline'), ES.t('col.institution')],
-          edu.map(e => [ES.year(e.year), ES.esc(e.degree || ''), ES.esc(e.discipline || ''), e.inst ? ES.orgLink(e.inst, e.instLabel) : ''])) : none}
+        <div id="education">${education()}</div><div id="educationQuery"></div>
       </div>
       ${live.html()}
     </div>
