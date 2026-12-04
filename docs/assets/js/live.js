@@ -1,6 +1,6 @@
-/* Panels of the person page that are filled by federated queries (IdRef/Sudoc, DNB).
+/* Panels of the person page that are filled by federated queries (IdRef/Sudoc, DNB, LINDAS, Wikidata).
 
-   ES.live(id, { idref, wikidata }) returns { html, mount }: html is the markup of the
+   ES.live(id, { idref, wikidata, parliament }) returns { html, mount }: html is the markup of the
    (still hidden) panels, mount() fills them. The queries of one source run one after the other,
    so that a profile never sends more than one request per source at a time. */
 window.ES = window.ES || {};
@@ -45,6 +45,29 @@ SELECT ?doc ?title (SAMPLE(?sub) AS ?subtitle) (SAMPLE(?pub) AS ?imprint) (MIN(?
 GROUP BY ?doc ?title
 ORDER BY ?year ?title`;
 
+  /* Three endpoints: our graph knows the Wikidata item, Wikidata the number of the member of parliament,
+     and LINDAS the interests. The address must be built inside the SERVICE block, otherwise LINDAS returns everyone. */
+  const interests = () => `PREFIX schema: <http://schema.org/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+# Interests declared by the member of parliament: our graph → Wikidata (P1307, through QLever) → LINDAS
+SELECT ?mandate ?organisation ?paid ?function WHERE {
+  ${P} owl:sameAs ?item .
+  FILTER(CONTAINS(STR(?item), "wikidata.org"))
+  SERVICE <https://qlever.dev/api/wikidata> {
+    ?item wdt:P1307 ?number .
+    BIND(IRI(CONCAT("https://politics.ld.admin.ch/person/", ?number)) AS ?member)
+  }
+  SERVICE <https://ld.admin.ch/query> {
+    GRAPH <https://lindas.admin.ch/fch/curia> {
+      ?mandate schema:member ?member ; schema:memberOf ?org .
+      ?org a schema:LobbyOrganization ; schema:name ?organisation .
+      OPTIONAL { ?mandate schema:hasSalary ?paid }
+      OPTIONAL { ?mandate schema:additionalType/schema:name ?function . FILTER(LANG(?function) = "${ES.lang}") }
+    }
+  }
+}
+ORDER BY ?organisation`;
+
   const coauthors = `${ES.IDREF_PREFIXES}
 # Persons of our graph who wrote at least one document together with the person, from Sudoc through IdRef
 SELECT ?person ?name (COUNT(DISTINCT ?doc) AS ?n) WHERE {
@@ -59,6 +82,29 @@ SELECT ?person ?name (COUNT(DISTINCT ?doc) AS ?n) WHERE {
 GROUP BY ?person ?name
 ORDER BY DESC(?n) ?name`;
 
+  /* One query for two panels: advisors and students, awards, memberships and archives.
+     QLever mirrors Wikidata; the Wikidata Query Service itself refuses requests from our endpoint. */
+  const wikidata = () => `PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+# Doctoral advisors and students, awards, memberships and archives, from Wikidata through QLever
+SELECT DISTINCT ?relation ?other ?label ?general ?person ?name WHERE {
+  ${P} owl:sameAs ?item .
+  FILTER(CONTAINS(STR(?item), "wikidata.org"))
+  SERVICE <https://qlever.dev/api/wikidata> {
+    { ?item wdt:P184 ?other . BIND("advisor" AS ?relation) } UNION { ?other wdt:P185 ?item . BIND("advisor" AS ?relation) }
+    UNION { ?item wdt:P185 ?other . BIND("student" AS ?relation) } UNION { ?other wdt:P184 ?item . BIND("student" AS ?relation) }
+    UNION { ?item wdt:P166 ?other . BIND("award" AS ?relation) }
+    UNION { ?item wdt:P463 ?other . BIND("member" AS ?relation) }
+    UNION { ?item wdt:P485 ?other . BIND("archive" AS ?relation) }
+    OPTIONAL { ?other rdfs:label ?label . FILTER(LANG(?label) = "${ES.lang}") }
+    OPTIONAL { ?other rdfs:label ?general . FILTER(LANG(?general) IN ("mul", "en")) }
+  }
+  OPTIONAL { ?person owl:sameAs ?other ; a crm:E21 ; sdh-short:P9 ?name }
+}`;
+  const relations = (...keep) => (rows) => [...new Map(rows.filter(r => keep.includes(r.relation))
+    .map(r => [r.relation + r.other, { ...r, label: r.name || r.label || r.general || r.other.split('/').pop() }])).values()]
+    .sort((a, b) => keep.indexOf(a.relation) - keep.indexOf(b.relation) || a.label.localeCompare(b.label, ES.lang));
+
   const PANELS = [
     { key: 'books', tabs: [
       { name: 'Sudoc', source: 'idref', query: sudoc('Books written by the person', '?doc aut:aut ?idRef ; a bibo:Book') },
@@ -68,9 +114,13 @@ ORDER BY DESC(?n) ?name`;
       { name: 'DNB', source: 'wikidata', query: dnb('Literature about the person', '?doc dcterms:subject ?gnd .') }] },
     { key: 'theses', tabs: [
       { name: 'Sudoc', source: 'idref', query: sudoc('Theses supervised by the person', '?doc aut:ths ?idRef') }] },
+    { key: 'academic', tabs: [{ name: 'Wikidata', source: 'wiki', query: wikidata, kind: 'relations', pick: relations('advisor', 'student') }] },
     { key: 'coauthors', tabs: [{ name: 'Sudoc', source: 'idref', query: coauthors, kind: 'persons' }] },
-  ].map(p => ({ ...p, tabs: p.tabs.filter(t => has[t.source]), active: 0, all: false })).filter(p => p.tabs.length);
+    { key: 'interests', tabs: [{ name: 'LINDAS', source: 'parliament', query: interests, kind: 'interests' }] },
+    { key: 'honours', tabs: [{ name: 'Wikidata', source: 'wiki', query: wikidata, kind: 'relations', pick: relations('award', 'member', 'archive') }] },
+  ].map(p => ({ ...p, tabs: p.tabs.filter(t => ({ ...has, wiki: has.wikidata, parliament: has.wikidata && has.parliament })[t.source]), active: 0, all: false })).filter(p => p.tabs.length);
 
+  const queryOf = (t) => typeof t.query === 'function' ? t.query() : t.query;
   const table = (cols, rows) => `<div class="table-wrap"><table class="data"><thead><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead>
     <tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   /* The catalogues put control characters around articles that are ignored in sorting. */
@@ -80,6 +130,10 @@ ORDER BY DESC(?n) ?name`;
     documents: (rows) => table([ES.t('col.year'), ES.t('col.book')], rows.map(r =>
       [ES.esc(ES.year(r.year)), `<a href="${ES.esc(r.doc)}" target="_blank" rel="noopener">${ES.esc(citation(r))}</a>`])),
     persons: (rows) => table([ES.t('col.name'), ES.t('col.documents')], rows.map(r => [ES.personLink(r.person, r.name), ES.fmt(r.n)])),
+    interests: (rows) => table([ES.t('col.org'), ES.t('col.function'), ES.t('col.paid')], rows.map(r =>
+      [ES.esc(r.organisation), ES.esc(r.function || ''), r.paid === 'true' ? ES.t('person.interests.paid') : r.paid === 'false' ? ES.t('person.interests.unpaid') : ''])),
+    relations: (rows) => table([ES.t('col.relation'), ES.t('col.name')], rows.map(r => [ES.t('relation.' + r.relation),
+      r.person ? ES.personLink(r.person, r.name) : `<a href="${ES.esc(r.other)}" target="_blank" rel="noopener">${ES.esc(r.label)}</a> ↗`])),
   };
 
   function draw(p) {
@@ -106,35 +160,40 @@ ORDER BY DESC(?n) ?name`;
       if (more) more.onclick = () => { p.all = true; draw(p); };
     }
     el.querySelector('.note').textContent = ES.t(`person.${p.key}.note`);
-    ES.queryBox(el.querySelector('.live-query'), t.query);
+    ES.queryBox(el.querySelector('.live-query'), queryOf(t));
   }
 
   /* The other endpoints sometimes refuse a single request, so there is one more try after a pause. */
   const ask = (query) => ES.sparql(query).catch(() => new Promise(r => setTimeout(r, 4000)).then(() => ES.sparql(query)));
-  const load = (p, t) => ask(t.query)
+  const load = (p, t) => ask(queryOf(t))
     /* An aggregate without any solution still returns one empty row; undated titles go to the end. */
-    .then(r => r.filter(x => x.doc || x.person))
-    .then(r => [...new Map(r.map(x => [x.doc || x.person, x])).values()])   /* a title can have two citations */
+    .then(r => t.pick ? t.pick(r) : r.filter(x => x.doc || x.person || x.mandate))
+    .then(r => t.pick ? r : [...new Map(r.map(x => [x.doc || x.person || x.mandate, x])).values()])   /* a title can have two citations */
     .then(r => { const dated = (x) => /^\d{4}/.test(x.year || ''); t.rows = t.kind ? r : [...r.filter(dated), ...r.filter(x => !dated(x)).map(x => ({ ...x, year: '' }))]; t.error = false; })
     .catch(e => { console.error(e); t.error = true; })
-    .then(() => draw(p));
+    .then(() => {
+      draw(p);
+      const el = follow && document.getElementById(follow.key + 'Panel');
+      if (el && !el.hidden) el.scrollIntoView({ behavior: 'instant' });
+    });
 
-  let started = false;
+  let started = false, follow = null;
   return {
     html: () => PANELS.map(p => `<div class="panel live" id="${p.key}Panel"${p.key === 'books' ? '' : ' hidden'}>
       <div class="live-head"><h2>${ES.t('person.' + p.key)}</h2><div class="seg live-tabs"></div></div>
       <div class="live-rows"></div><p class="note"></p><div class="live-query"></div></div>`).join(''),
     mount() {
       PANELS.forEach(draw);
-      if (started) return;
+      if (started) {   /* after a change of language: LINDAS and Wikidata have texts per language */
+        PANELS.forEach(p => p.tabs.filter(t => typeof t.query === 'function').forEach(t => load(p, t)));
+        return;
+      }
       started = true;
       const queue = {};
       PANELS.forEach(p => p.tabs.forEach(t => { queue[t.source] = (queue[t.source] || Promise.resolve()).then(() => load(p, t)); }));
-      const target = PANELS.find(p => location.hash === `#${p.key}Panel`);
-      if (target) Promise.all(target.tabs.map(t => queue[t.source])).then(() => {
-        const el = document.getElementById(target.key + 'Panel');
-        if (el && !el.hidden) el.scrollIntoView({ behavior: 'instant' });
-      });
+      /* keep the panel named in the address in view while panels above it appear, until the reader scrolls */
+      follow = PANELS.find(p => location.hash === `#${p.key}Panel`);
+      ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(e => addEventListener(e, () => { follow = null; }, { once: true, passive: true }));
     },
   };
 };

@@ -37,6 +37,7 @@ triplestore. `python3 scripts/link_lindas.py` rebuilds the file; the script desc
 
 ## Queries to other sources
 
-The person page asks IdRef/Sudoc and the German National Library (DNB) live, through federated
+The person page asks IdRef/Sudoc, the German National Library (DNB) and Wikidata live, through federated
 queries of our endpoint (`docs/assets/js/live.js`). IdRef cuts off large answers without an error,
-so a query must be restricted to one person or one organisation.
+so a query must be restricted to one person or one organisation. Wikidata
+is asked through its public mirror QLever, because the Wikidata Query Service refuses our endpoint.
