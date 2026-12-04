@@ -75,6 +75,16 @@ ES.genderPill = (g) => !g ? '' : ES.isWoman(g)
 ES.year = (v) => (v && v !== '0') ? v : '';
 ES.life = (b, d) => { b = ES.year(b); d = ES.year(d); return b || d ? `${b || '?'}${d ? '–' + d : (b ? '–' : '')}` : ''; };
 ES.unilUrl = (uri) => { const m = ES.localId(uri).match(/^p(\d+)$/); return m ? `https://elitessuisses.unil.ch/p/${m[1]}` : null; };
+/* Name of the authority behind an owl:sameAs target (Wikidata, IdRef, otherwise the host) and its identifier. */
+ES.authority = (uri) => {
+  let m;
+  if ((m = uri.match(/wikidata\.org\/(?:entity|wiki)\/(Q\d+)/))) return { uri, key: 'wikidata', name: 'Wikidata', id: m[1] };
+  if ((m = uri.match(/idref\.fr\/(\d{8}[\dX])/))) return { uri, key: 'idref', name: 'IdRef', id: m[1] };
+  return { uri, key: '', name: uri.replace(/^https?:\/\//, '').split('/')[0], id: '' };
+};
+/* Space-separated GROUP_CONCAT of owl:sameAs targets → authorities, Wikidata first. */
+ES.authorities = (uris) => (uris || '').split(' ').filter(Boolean).map(ES.authority)
+  .sort((a, b) => (b.key === 'wikidata') - (a.key === 'wikidata') || a.uri.localeCompare(b.uri));
 ES.debounce = (fn, ms = 300) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 
 ES.loading = (el) => { el.innerHTML = `<div class="status"><span class="spinner"></span>${ES.t('common.loading')}</div>`; };
