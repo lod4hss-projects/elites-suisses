@@ -135,7 +135,8 @@ function render() {
   const links = ES.authorities(b.sameAs);
   if (D.lindas) links.push(ES.authority('https://politics.ld.admin.ch/person/' + D.lindas));
 
-  live ||= ES.live(ID, { idref: links.some(l => l.key === 'idref'), wikidata: links.some(l => l.key === 'wikidata'), lindas: D.lindas });
+  live ||= ES.live(ID, { idref: links.some(l => l.key === 'idref'), wikidata: links.some(l => l.key === 'wikidata'),
+    parliament: (D.mandates || []).some(m => /g(79|81)$/.test(m.org)) });
 
   const mand = D.mandates || [];
   const edu = D.education || [];

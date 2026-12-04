@@ -1,6 +1,6 @@
 /* Panels of the person page that are filled by federated queries (IdRef/Sudoc, DNB, LINDAS, Wikidata).
 
-   ES.live(id, { idref, wikidata, lindas }) returns { html, mount }: html is the markup of the
+   ES.live(id, { idref, wikidata, parliament }) returns { html, mount }: html is the markup of the
    (still hidden) panels, mount() fills them. The queries of one source run one after the other,
    so that a profile never sends more than one request per source at a time. */
 window.ES = window.ES || {};
@@ -45,13 +45,21 @@ SELECT ?doc ?title (SAMPLE(?sub) AS ?subtitle) (SAMPLE(?pub) AS ?imprint) (MIN(?
 GROUP BY ?doc ?title
 ORDER BY ?year ?title`;
 
-  /* LINDAS has its own identifiers, see scripts/link_lindas.py. */
+  /* Three endpoints: our graph knows the Wikidata item, Wikidata the number of the member of parliament,
+     and LINDAS the interests. The address must be built inside the SERVICE block, otherwise LINDAS returns everyone. */
   const interests = () => `PREFIX schema: <http://schema.org/>
-# Interests declared by the member of parliament, from LINDAS
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+# Interests declared by the member of parliament: our graph → Wikidata (P1307, through QLever) → LINDAS
 SELECT ?mandate ?organisation ?paid ?function WHERE {
+  ${P} owl:sameAs ?item .
+  FILTER(CONTAINS(STR(?item), "wikidata.org"))
+  SERVICE <https://qlever.dev/api/wikidata> {
+    ?item wdt:P1307 ?number .
+    BIND(IRI(CONCAT("https://politics.ld.admin.ch/person/", ?number)) AS ?member)
+  }
   SERVICE <https://ld.admin.ch/query> {
     GRAPH <https://lindas.admin.ch/fch/curia> {
-      ?mandate schema:member <https://politics.ld.admin.ch/person/${has.lindas}> ; schema:memberOf ?org .
+      ?mandate schema:member ?member ; schema:memberOf ?org .
       ?org a schema:LobbyOrganization ; schema:name ?organisation .
       OPTIONAL { ?mandate schema:hasSalary ?paid }
       OPTIONAL { ?mandate schema:additionalType/schema:name ?function . FILTER(LANG(?function) = "${ES.lang}") }
@@ -108,9 +116,9 @@ SELECT DISTINCT ?relation ?other ?label ?general ?person ?name WHERE {
       { name: 'Sudoc', source: 'idref', query: sudoc('Theses supervised by the person', '?doc aut:ths ?idRef') }] },
     { key: 'academic', tabs: [{ name: 'Wikidata', source: 'wiki', query: wikidata, kind: 'relations', pick: relations('advisor', 'student') }] },
     { key: 'coauthors', tabs: [{ name: 'Sudoc', source: 'idref', query: coauthors, kind: 'persons' }] },
-    { key: 'interests', tabs: [{ name: 'LINDAS', source: 'lindas', query: interests, kind: 'interests' }] },
+    { key: 'interests', tabs: [{ name: 'LINDAS', source: 'parliament', query: interests, kind: 'interests' }] },
     { key: 'honours', tabs: [{ name: 'Wikidata', source: 'wiki', query: wikidata, kind: 'relations', pick: relations('award', 'member', 'archive') }] },
-  ].map(p => ({ ...p, tabs: p.tabs.filter(t => has[t.source === 'wiki' ? 'wikidata' : t.source]), active: 0, all: false })).filter(p => p.tabs.length);
+  ].map(p => ({ ...p, tabs: p.tabs.filter(t => ({ ...has, wiki: has.wikidata, parliament: has.wikidata && has.parliament })[t.source]), active: 0, all: false })).filter(p => p.tabs.length);
 
   const queryOf = (t) => typeof t.query === 'function' ? t.query() : t.query;
   const table = (cols, rows) => `<div class="table-wrap"><table class="data"><thead><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead>
