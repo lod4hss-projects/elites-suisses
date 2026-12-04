@@ -116,7 +116,7 @@ ES.charts.hbar = function (el, data, opts = {}) {
     .attr('font-size', 11.5).attr('fill', '#5d6168').text(d => ES.fmt(d.value));
 };
 
-/* Network. links: [{a, b, n}], nodes: [{id, label, href}]. Zoom with the wheel while holding Ctrl/Cmd, or with two fingers. */
+/* Network. opts.arrows draws arrows from a to b. links: [{a, b, n}], nodes: [{id, label, href}]. Zoom with the wheel while holding Ctrl/Cmd, or with two fingers. */
 ES.charts.network = function (el, nodes, links, opts = {}) {
   const { svg, g, w, h } = frame(el, { height: opts.height || Math.max(400, Math.min(620, el.clientWidth * .7)), margin: { top: 0, right: 0, bottom: 0, left: 0 } });
   svg.style('overflow', 'hidden');
@@ -135,10 +135,16 @@ ES.charts.network = function (el, nodes, links, opts = {}) {
   const k = Math.min(1.6, (w - 60) / (x1 - x0 || 1), (h - 60) / (y1 - y0 || 1));
   const fit = d3.zoomIdentity.translate(w / 2 - k * (x0 + x1) / 2, h / 2 - k * (y0 + y1) / 2).scale(k);
   const view = g.append('g');
+  if (opts.arrows) svg.append('defs').append('marker').attr('id', el.id + 'Arrow').attr('viewBox', '0 0 8 8').attr('refX', 8).attr('refY', 4)
+    .attr('markerWidth', 7).attr('markerHeight', 7).attr('markerUnits', 'userSpaceOnUse').attr('orient', 'auto').append('path').attr('d', 'M0 0 8 4 0 8z').attr('fill', '#7d90a3');
+  /* an arrow ends at the edge of the circle */
+  const back = l => opts.arrows ? Math.min(.6, (r(l.target) + 1) / (Math.hypot(l.source.x - l.target.x, l.source.y - l.target.y) || 1)) : 0;
   const line = view.selectAll('line').data(ls).join('line').attr('stroke', '#9fb0c0').attr('stroke-opacity', .6)
     .attr('stroke-width', l => Math.min(8, .8 + Math.sqrt(l.n) * .7))
-    .attr('x1', l => l.source.x).attr('y1', l => l.source.y).attr('x2', l => l.target.x).attr('y2', l => l.target.y);
-  line.on('mousemove', (ev, l) => ES.tip.show(`<b>${ES.esc(l.source.label)}</b> – <b>${ES.esc(l.target.label)}</b><br>${ES.fmt(l.n)} ${opts.unit || ''}`, ev))
+    .attr('x1', l => l.source.x).attr('y1', l => l.source.y)
+    .attr('x2', l => l.target.x + (l.source.x - l.target.x) * back(l)).attr('y2', l => l.target.y + (l.source.y - l.target.y) * back(l));
+  if (opts.arrows) line.attr('marker-end', `url(#${el.id}Arrow)`);
+  line.on('mousemove', (ev, l) => ES.tip.show(`<b>${ES.esc(l.source.label)}</b> ${opts.arrows ? '→' : '–'} <b>${ES.esc(l.target.label)}</b>${opts.unit ? `<br>${ES.fmt(l.n)} ${opts.unit}` : ''}`, ev))
     .on('mouseleave', () => ES.tip.hide());
   const near = (a, b) => a === b || ls.some(l => (l.source === a && l.target === b) || (l.source === b && l.target === a));
   const dot = view.selectAll('circle').data(ns).join('circle').attr('class', 'clickable').attr('r', r).attr('cx', d => d.x).attr('cy', d => d.y)
@@ -146,7 +152,7 @@ ES.charts.network = function (el, nodes, links, opts = {}) {
     .on('click', (ev, d) => { location.href = d.href; })
     .on('mouseenter', (ev, d) => { dot.attr('opacity', o => near(d, o) ? 1 : .2); line.attr('opacity', l => l.source === d || l.target === d ? 1 : .15); })
     .on('mousemove', (ev, d) => ES.tip.show(`<b>${ES.esc(d.label)}</b><br>${ls.filter(l => l.source === d || l.target === d).sort((a, b) => b.n - a.n).slice(0, 8)
-      .map(l => `${ES.esc((l.source === d ? l.target : l.source).label)} (${ES.fmt(l.n)})`).join('<br>')}`, ev))
+      .map(l => (opts.arrows ? (l.source === d ? '→ ' : '← ') : '') + ES.esc((l.source === d ? l.target : l.source).label) + (opts.unit ? ` (${ES.fmt(l.n)})` : '')).join('<br>')}`, ev))
     .on('mouseleave', () => { ES.tip.hide(); dot.attr('opacity', 1); line.attr('opacity', 1); });
   /* names of the best connected persons, as far as they do not overlap */
   const label = view.append('g').attr('pointer-events', 'none');

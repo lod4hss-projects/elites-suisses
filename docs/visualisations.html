@@ -30,6 +30,7 @@
         <a href="#organisations" data-i18n="viz.orgs.t"></a>
         <a href="#books" data-i18n="viz.books.t"></a>
         <a href="#coauthors" data-i18n="viz.co.t"></a>
+        <a href="#academic" data-i18n="viz.ac.t"></a>
       </nav>
     </div>
   </section>
@@ -139,6 +140,21 @@
         <div class="chart" id="coChart"></div>
         <p class="click-hint" data-i18n="viz.co.hint"></p>
         <p class="note"><span id="coCount"></span> <span data-i18n="viz.co.note"></span></p>
+      </article>
+
+      <article class="viz" id="academic">
+        <div class="viz-head">
+          <div><p class="eyebrow">09</p><h2 data-i18n="viz.ac.t"></h2><p data-i18n="viz.ac.d"></p></div>
+          <div class="controls">
+            <label for="acShow" data-i18n="viz.co.min"></label>
+            <select id="acShow"><option value="group" data-i18n="viz.co.group"></option><option value="all" data-i18n="common.all"></option></select>
+            <span class="seg"><button type="button" id="acOut" data-i18n-attr="aria-label:viz.co.out">−</button><button type="button" id="acIn" data-i18n-attr="aria-label:viz.co.in">+</button></span>
+          </div>
+        </div>
+        <div class="chart" id="acChart"></div>
+        <p class="click-hint" data-i18n="viz.ac.hint"></p>
+        <p class="note"><span id="acCount"></span> <span data-i18n="viz.ac.note"></span></p>
+        <div id="acQuery"></div>
       </article>
 
     </div>
@@ -253,6 +269,22 @@ SELECT ?person ?name (COUNT(DISTINCT ?book) AS ?n) WHERE {
 GROUP BY ?person ?name
 ORDER BY DESC(?n) ?name
 LIMIT 20`,
+
+  academic: `PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+# Federated query: doctoral advisors and students who are both in our graph, from Wikidata through QLever
+# P184 doctoral advisor · P185 doctoral student · P6231 identifier of the Swiss elites database
+SELECT DISTINCT ?advisor ?advisorName ?student ?studentName WHERE {
+  {
+    SELECT DISTINCT ?a ?s WHERE {
+      SERVICE <https://qlever.dev/api/wikidata> {
+        ?a wdt:P6231 ?idA . ?s wdt:P6231 ?idS .
+        { ?s wdt:P184 ?a } UNION { ?a wdt:P185 ?s }
+      }
+    }
+  }
+  ?advisor owl:sameAs ?a ; sdh-short:P9 ?advisorName .
+  ?student owl:sameAs ?s ; sdh-short:P9 ?studentName .
+}`,
 };
 
 /* ======================= helpers ======================= */
@@ -436,6 +468,18 @@ function drawCo() {
     { unit: ES.t('viz.co.unit') });
 }
 
+/* ======================= 9 academic family tree ======================= */
+let acView = null;
+function drawAcademic() {
+  if (!state.academic) return;
+  const all = state.academic.map(r => ({ a: ES.localId(r.advisor), nameA: r.advisorName.trim(), b: ES.localId(r.student), nameB: r.studentName.trim(), n: 1 }));
+  const links = document.getElementById('acShow').value === 'all' ? all : largestGroup(all), names = new Map();
+  links.forEach(l => { names.set(l.a, l.nameA); names.set(l.b, l.nameB); });
+  document.getElementById('acCount').textContent = ES.t('viz.co.count', { p: ES.fmt(names.size), n: ES.fmt(links.length) });
+  acView = ES.charts.network(document.getElementById('acChart'),
+    [...names].map(([id, label]) => ({ id, label, href: ES.href('person.html?id=' + id) + '#academicPanel' })), links, { arrows: true });
+}
+
 /* ======================= wiring ======================= */
 function queryBoxes() {
   ES.queryBox(document.getElementById('compQuery'), Q.comp);
@@ -443,6 +487,7 @@ function queryBoxes() {
   ES.queryBox(document.getElementById('genQuery'), Q.gen);
   ES.queryBox(document.getElementById('mapQuery'), Q.map);
   ES.queryBox(document.getElementById('orgQuery'), Q.orgs);
+  ES.queryBox(document.getElementById('acQuery'), Q.academic);
 }
 
 function load(key, query, elId, draw) {
@@ -478,6 +523,10 @@ ES.init(() => {
   ES.loading(document.getElementById('coChart'));
   d3.csv('data/coauthors.csv', r => ({ a: r.a, nameA: r.name_a.trim(), b: r.b, nameB: r.name_b.trim(), n: +r.documents }))
     .then(r => { state.co = r; drawCo(); }).catch(e => ES.fail(document.getElementById('coChart'), e));
+  load('academic', Q.academic, 'acChart', drawAcademic);
+  document.getElementById('acShow').addEventListener('change', drawAcademic);
+  document.getElementById('acIn').onclick = () => acView && acView.zoomBy(1.5);
+  document.getElementById('acOut').onclick = () => acView && acView.zoomBy(1 / 1.5);
   document.getElementById('coMin').addEventListener('change', drawCo);
   document.getElementById('coIn').onclick = () => coView && coView.zoomBy(1.5);
   document.getElementById('coOut').onclick = () => coView && coView.zoomBy(1 / 1.5);
@@ -486,9 +535,9 @@ ES.init(() => {
   genderLegend('genLegend', 'gen', drawGen);
   document.addEventListener('es:lang', () => {
     genderLegend('compLegend', 'comp', drawComp); genderLegend('genLegend', 'gen', drawGen);
-    queryBoxes(); drawComp(); drawWomen(); drawGen(); drawMap(); drawOrgs(); fillDegrees(); drawEdu(); drawBooks(); drawCo();
+    queryBoxes(); drawComp(); drawWomen(); drawGen(); drawMap(); drawOrgs(); fillDegrees(); drawEdu(); drawBooks(); drawCo(); drawAcademic();
   });
-  ES.onResize(() => { drawComp(); drawWomen(); drawGen(); drawOrgs(); drawEdu(); drawBooks(); drawCo(); });
+  ES.onResize(() => { drawComp(); drawWomen(); drawGen(); drawOrgs(); drawEdu(); drawBooks(); drawCo(); drawAcademic(); });
 });
 </script>
 </body>
