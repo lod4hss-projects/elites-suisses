@@ -155,7 +155,9 @@ SELECT DISTINCT ?relation ?other ?label ?general ?person ?name WHERE {
     ES.queryBox(el.querySelector('.live-query'), queryOf(t));
   }
 
-  const load = (p, t) => ES.sparql(queryOf(t))
+  /* The other endpoints sometimes refuse a single request, so there is one more try after a pause. */
+  const ask = (query) => ES.sparql(query).catch(() => new Promise(r => setTimeout(r, 4000)).then(() => ES.sparql(query)));
+  const load = (p, t) => ask(queryOf(t))
     /* An aggregate without any solution still returns one empty row; undated titles go to the end. */
     .then(r => t.pick ? t.pick(r) : r.filter(x => x.doc || x.person || x.mandate))
     .then(r => t.pick ? r : [...new Map(r.map(x => [x.doc || x.person || x.mandate, x])).values()])   /* a title can have two citations */
