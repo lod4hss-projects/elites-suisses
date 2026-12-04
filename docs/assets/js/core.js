@@ -3,6 +3,8 @@ window.ES = window.ES || {};
 
 /* ---------- SPARQL ---------- */
 ES.ENDPOINT = 'https://swiss-elites.lod4hss.cloud/wisski/endpoint/default_wisski_distillery_adapter';
+/* Public SPARQL editor: links for readers go here, not to the WissKI back office behind ES.ENDPOINT. */
+ES.SPARQL_GUI = 'https://lod4hss.org/elites_suisses_data/triplexplo/matgui/index.html';
 ES.GRAPH = 'https://swiss-elites.lod4hss.cloud/resource/';
 ES.NS = 'https://elites-suisses.lod4hss.org/resource/';
 
@@ -39,7 +41,16 @@ ES.sparql = async function (body) {
   p.catch(() => _cache.delete(query));
   return p;
 };
-ES.queryUrl = (body) => ES.ENDPOINT + '?query=' + encodeURIComponent(ES.q(body));
+ES.guiUrl = (query) => ES.SPARQL_GUI + '?endpoint=' + encodeURIComponent(ES.ENDPOINT) + '&query=' + encodeURIComponent(query);
+ES.queryUrl = (body) => ES.guiUrl(ES.q(body));
+
+/* Starting point for the general links to the SPARQL editor. */
+ES.SAMPLE_QUERY = `
+SELECT ?person ?name ?birth WHERE {
+  ?person a crm:E21 ; sdh-short:P9 ?name .
+  OPTIONAL { ?person sdh-short:P2 ?birth }
+}
+LIMIT 50`;
 
 /* Escape a user string for use inside a SPARQL "..." literal. */
 ES.lit = (s) => String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[\n\r]/g, ' ');
@@ -160,7 +171,7 @@ ES.renderFooter = function () {
       <div>
         <h4 data-i18n="footer.data"></h4>
         <ul>
-          <li><a href="${ES.ENDPOINT}" target="_blank" rel="noopener" data-i18n="footer.endpoint"></a></li>
+          <li><a href="${ES.queryUrl(ES.SAMPLE_QUERY)}" target="_blank" rel="noopener" data-i18n="footer.endpoint"></a></li>
           <li><a href="https://elitessuisses.unil.ch" target="_blank" rel="noopener" data-i18n="footer.original"></a></li>
           <li><a href="https://ontome.net/project/269" target="_blank" rel="noopener" data-i18n="footer.ontome"></a></li>
           <li><a href="https://github.com/lod4hss-projects/elites-suisses" target="_blank" rel="noopener" data-i18n="footer.repo"></a></li>
