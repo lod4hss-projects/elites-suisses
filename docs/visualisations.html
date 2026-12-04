@@ -548,7 +548,7 @@ function drawKin() {
   document.getElementById('kinCount').textContent = ES.t('viz.net.count', { p: ES.fmt(names.size), n: ES.fmt(links.length) });
   document.getElementById('kinLegend').innerHTML = Object.entries(KIN).map(([k, c]) => `<span><i style="background:${c}"></i>${ES.t('viz.kin.' + k)} (${ES.fmt(links.filter(l => l.k === k).length)})</span>`).join('');
   kinView = ES.charts.network(document.getElementById('kinChart'),
-    [...names].map(([id, label]) => ({ id, label, href: ES.href('person.html?id=' + id) + '#kinPanel' })), links, { arrows: true });
+    [...names].map(([id, label]) => ({ id, label, href: ES.href('person.html?id=' + id) })), links, { arrows: true });
 }
 
 /* ======================= wiring ======================= */
