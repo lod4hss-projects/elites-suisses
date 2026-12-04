@@ -51,6 +51,50 @@ SELECT ?person ?name ?gender ?start ?end WHERE {
 ORDER BY ?start ?name`,
 };
 
+/* Commercial register on LINDAS. The links were compiled by hand, see scripts/check_zefix.py. */
+const registerQuery = () => `PREFIX schema: <http://schema.org/>
+# Entry of the company in the commercial register (Zefix), from LINDAS
+SELECT ?legalName ?uid ?form ?street ?postcode ?place ?purpose WHERE {
+  SERVICE <https://ld.admin.ch/query> {
+    GRAPH <https://lindas.admin.ch/foj/zefix> {
+      <https://register.ld.admin.ch/zefix/company/${D.link.zefix}> schema:legalName ?legalName ;
+        schema:identifier ?id ; schema:additionalType ?type ; schema:address ?address .
+      ?id schema:name "CompanyUID" ; schema:value ?uid .
+      ?address schema:addressLocality ?place .
+      OPTIONAL { ?address schema:streetAddress ?street }
+      OPTIONAL { ?address schema:postalCode ?postcode }
+      OPTIONAL { <https://register.ld.admin.ch/zefix/company/${D.link.zefix}> schema:description ?purpose }
+    }
+    OPTIONAL { ?type schema:name ?form . FILTER(LANG(?form) = "${ES.lang === 'fr' ? 'fr' : 'de'}") }
+  }
+}
+LIMIT 1`;
+async function renderRegister() {
+  const el = document.getElementById('register');
+  if (!el || !D.link) return;
+  const query = registerQuery();
+  let r;
+  try { r = (await ES.sparql(query))[0]; } catch (e) { console.error(e); }
+  if (!r || query !== registerQuery()) return;
+  const row = (k, v) => v ? `<li><span>${ES.t('org.reg.' + k)}</span><span>${v}</span></li>` : '';
+  el.hidden = false;
+  el.innerHTML = `<h2>${ES.t('org.register')}</h2>
+    ${D.link.relation === 'successor' ? `<p>${ES.t('org.reg.successor')}</p>` : ''}
+    <ul class="facts">
+      ${row('name', ES.esc(r.legalName))}
+      ${row('form', ES.esc(r.form || ''))}
+      ${row('uid', ES.esc(r.uid.replace(/^CHE(\d{3})(\d{3})(\d{3})$/, 'CHE-$1.$2.$3')))}
+      ${row('address', [r.street, [r.postcode, r.place].filter(Boolean).join(' ')].filter(Boolean).map(ES.esc).join('<br>'))}
+    </ul>
+    ${r.purpose ? `<details class="purpose"><summary>${ES.t('org.reg.purpose')}</summary><p>${ES.esc(r.purpose)}</p></details>` : ''}
+    <div class="btn-row" style="margin-top:1rem">
+      <a class="btn btn-sm" href="https://register.ld.admin.ch/zefix/company/${D.link.zefix}" target="_blank" rel="noopener">LINDAS ↗</a>
+      <a class="btn btn-sm" href="https://www.zefix.admin.ch/${ES.lang}/search/entity/list/firm/${D.link.zefix}" target="_blank" rel="noopener">Zefix ↗</a>
+    </div>
+    <p class="note">${ES.t('org.reg.note')}</p><div id="registerQuery"></div>`;
+  ES.queryBox(document.getElementById('registerQuery'), query);
+}
+
 const D = {};
 const st = { filter: '', page: 1 };
 
@@ -115,6 +159,7 @@ function render() {
       ${+b.degrees ? `<div class="kpi"><div class="kpi-label">${ES.t('kpi.education')}</div><div class="kpi-value">${ES.fmt(b.degrees)}</div></div>` : ''}
     </div>
     ${note ? `<p class="note" style="margin-bottom:20px">${note}</p>` : ''}
+    <div class="panel" id="register" hidden></div>
     <div class="panel"><h2>${ES.t('org.over')}</h2><div class="chart" id="orgChart"></div><p class="click-hint">${ES.t('org.hint')}</p>
       <div class="legend"><span><i style="background:var(--men)"></i>${ES.t('common.men')}</span><span><i style="background:var(--women)"></i>${ES.t('common.women')}</span></div></div>
     <div class="panel"><h2>${ES.t('org.members')}</h2>
@@ -124,6 +169,7 @@ function render() {
   document.getElementById('mfilter').addEventListener('input', ES.debounce(e => { st.filter = e.target.value; st.page = 1; renderMembers(); }, 200));
   drawChart();
   renderMembers();
+  renderRegister();
   ES.queryBox(document.getElementById('qbox'), Q.members);
 }
 
@@ -132,8 +178,9 @@ ES.init(async () => {
   if (!ID) { render(); return; }
   ES.loading(c);
   try {
-    const [b, m] = await Promise.all([ES.sparql(Q.base), ES.sparql(Q.members)]);
-    D.base = b; D.members = m;
+    const links = d3.csv('data/zefix_links.csv').then(rows => rows.find(r => r.organisation === ID)).catch(() => null);
+    const [b, m, link] = await Promise.all([ES.sparql(Q.base), ES.sparql(Q.members), links]);
+    D.base = b; D.members = m; D.link = link;
     render();
   } catch (e) { ES.fail(c, e); }
   document.addEventListener('es:lang', render);

@@ -42,3 +42,9 @@ federated queries of our endpoint (`docs/assets/js/live.js`). IdRef cuts off lar
 an error, so a query must be restricted to one person or one organisation. The network of persons
 who wrote together is therefore calculated beforehand: `python3 scripts/coauthors.py` writes
 `docs/data/coauthors.csv`.
+
+## Links to the commercial register
+
+`docs/data/zefix_links.csv` links organisations to the company in the commercial register (Zefix, on
+LINDAS) that carries on the name today. It was compiled by hand, because a comparison of names leads
+to unrelated companies. `python3 scripts/check_zefix.py` checks the file and prints all pairs.
