@@ -115,7 +115,8 @@ ES.dict = {
     'org.filter': 'Filter members…',
 
     'type.1': 'Cantonal government', 'type.2': 'Canton', 'type.3': 'Cantonal parliament', 'type.4': 'Federal Parliament',
-    'type.5': 'Federal Council', 'type.6': 'University / school', 'type.7': 'Faculty / department', 'type.none': 'Other organisation',
+    'type.5': 'Federal Council', 'type.6': 'University / school', 'type.7': 'Faculty / department',
+    'type.8': 'Board / management', 'type.9': 'Political party', 'type.none': 'Other organisation',
 
 
     'persons.f.active': 'Active in {y}', 'persons.f.born': 'Born in {p}', 'persons.f.disc': 'Discipline: {d}',
@@ -283,7 +284,8 @@ ES.dict = {
     'org.filter': 'Filtrer les membres…',
 
     'type.1': 'Gouvernement cantonal', 'type.2': 'Canton', 'type.3': 'Parlement cantonal', 'type.4': 'Parlement fédéral',
-    'type.5': 'Conseil fédéral', 'type.6': 'Université / haute école', 'type.7': 'Faculté / département', 'type.none': 'Autre organisation',
+    'type.5': 'Conseil fédéral', 'type.6': 'Université / haute école', 'type.7': 'Faculté / département',
+    'type.8': 'Conseil d’administration / direction', 'type.9': 'Parti politique', 'type.none': 'Autre organisation',
 
 
     'persons.f.active': 'Actif·ve en {y}', 'persons.f.born': 'Né·e à {p}', 'persons.f.disc': 'Discipline : {d}',
@@ -451,7 +453,8 @@ ES.dict = {
     'org.filter': 'Mitglieder filtern…',
 
     'type.1': 'Kantonsregierung', 'type.2': 'Kanton', 'type.3': 'Kantonsparlament', 'type.4': 'Bundesparlament',
-    'type.5': 'Bundesrat', 'type.6': 'Universität / Hochschule', 'type.7': 'Fakultät / Departement', 'type.none': 'Andere Organisation',
+    'type.5': 'Bundesrat', 'type.6': 'Universität / Hochschule', 'type.7': 'Fakultät / Departement',
+    'type.8': 'Verwaltungsrat / Geschäftsleitung', 'type.9': 'Politische Partei', 'type.none': 'Andere Organisation',
 
 
     'persons.f.active': 'Aktiv {y}', 'persons.f.born': 'Geboren in {p}', 'persons.f.disc': 'Fach: {d}',
