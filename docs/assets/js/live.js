@@ -1,6 +1,6 @@
 /* Panels of the person page that are filled by federated queries (IdRef/Sudoc, DNB, LINDAS, Wikidata).
 
-   ES.live(id, { idref, wikidata, parliament }) returns { html, mount }: html is the markup of the
+   ES.live(id, { idref, wikidata, parliament, onBirthplace }) returns { html, mount }: html is the markup of the
    (still hidden) panels, mount() fills them. The queries of one source run one after the other,
    so that a profile never sends more than one request per source at a time. */
 window.ES = window.ES || {};
@@ -82,11 +82,11 @@ SELECT ?person ?name (COUNT(DISTINCT ?doc) AS ?n) WHERE {
 GROUP BY ?person ?name
 ORDER BY DESC(?n) ?name`;
 
-  /* One query for two panels: advisors and students, awards, memberships and archives.
+  /* One query for three panels and the birthplace: relatives, advisors and students, awards, memberships and archives.
      QLever mirrors Wikidata; the Wikidata Query Service itself refuses requests from our endpoint. */
   const wikidata = () => `PREFIX wdt: <http://www.wikidata.org/prop/direct/>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-# Doctoral advisors and students, awards, memberships and archives, from Wikidata through QLever
+# Relatives, doctoral advisors and students, awards, memberships, archives and birthplace, from Wikidata through QLever
 SELECT DISTINCT ?relation ?other ?label ?general ?person ?name WHERE {
   ${P} owl:sameAs ?item .
   FILTER(CONTAINS(STR(?item), "wikidata.org"))
@@ -96,12 +96,22 @@ SELECT DISTINCT ?relation ?other ?label ?general ?person ?name WHERE {
     UNION { ?item wdt:P166 ?other . BIND("award" AS ?relation) }
     UNION { ?item wdt:P463 ?other . BIND("member" AS ?relation) }
     UNION { ?item wdt:P485 ?other . BIND("archive" AS ?relation) }
+    UNION { ?item wdt:P19 ?other . BIND("birthplace" AS ?relation) }
+    UNION { ?item wdt:P22 ?other . BIND("father" AS ?relation) }
+    UNION { ?item wdt:P25 ?other . BIND("mother" AS ?relation) }
+    UNION { ?other wdt:P40 ?item . BIND("parent" AS ?relation) }
+    UNION { { ?item wdt:P26 ?other } UNION { ?other wdt:P26 ?item } BIND("spouse" AS ?relation) }
+    UNION { { ?item wdt:P40 ?other } UNION { ?other wdt:P22 ?item } UNION { ?other wdt:P25 ?item } BIND("child" AS ?relation) }
+    UNION { { ?item wdt:P3373 ?other } UNION { ?other wdt:P3373 ?item } BIND("sibling" AS ?relation) }
+    UNION { { ?item wdt:P1038 ?other } UNION { ?other wdt:P1038 ?item } BIND("relative" AS ?relation) }
     OPTIONAL { ?other rdfs:label ?label . FILTER(LANG(?label) = "${ES.lang}") }
     OPTIONAL { ?other rdfs:label ?general . FILTER(LANG(?general) IN ("mul", "en")) }
   }
   OPTIONAL { ?person owl:sameAs ?other ; a crm:E21 ; sdh-short:P9 ?name }
 }`;
-  const relations = (...keep) => (rows) => [...new Map(rows.filter(r => keep.includes(r.relation))
+  /* Each person or thing once per panel group; "parent" only if it is not known whether father or mother. */
+  const relations = (...keep) => (rows) => [...new Map(rows.filter(r => keep.includes(r.relation)
+      && !(r.relation === 'parent' && rows.some(x => x.other === r.other && /^(father|mother)$/.test(x.relation))))
     .map(r => [r.relation + r.other, { ...r, label: r.name || r.label || r.general || r.other.split('/').pop() }])).values()]
     .sort((a, b) => keep.indexOf(a.relation) - keep.indexOf(b.relation) || a.label.localeCompare(b.label, ES.lang));
 
@@ -114,6 +124,7 @@ SELECT DISTINCT ?relation ?other ?label ?general ?person ?name WHERE {
       { name: 'DNB', source: 'wikidata', query: dnb('Literature about the person', '?doc dcterms:subject ?gnd .') }] },
     { key: 'theses', tabs: [
       { name: 'Sudoc', source: 'idref', query: sudoc('Theses supervised by the person', '?doc aut:ths ?idRef') }] },
+    { key: 'kin', tabs: [{ name: 'Wikidata', source: 'wiki', query: wikidata, kind: 'relations', pick: relations('father', 'mother', 'parent', 'spouse', 'child', 'sibling', 'relative') }] },
     { key: 'academic', tabs: [{ name: 'Wikidata', source: 'wiki', query: wikidata, kind: 'relations', pick: relations('advisor', 'student') }] },
     { key: 'coauthors', tabs: [{ name: 'Sudoc', source: 'idref', query: coauthors, kind: 'persons' }] },
     { key: 'interests', tabs: [{ name: 'LINDAS', source: 'parliament', query: interests, kind: 'interests' }] },
@@ -166,6 +177,7 @@ SELECT DISTINCT ?relation ?other ?label ?general ?person ?name WHERE {
   /* The other endpoints sometimes refuse a single request, so there is one more try after a pause. */
   const ask = (query) => ES.sparql(query).catch(() => new Promise(r => setTimeout(r, 4000)).then(() => ES.sparql(query)));
   const load = (p, t) => ask(queryOf(t))
+    .then(r => { if (t.source === 'wiki' && has.onBirthplace) has.onBirthplace(relations('birthplace')(r)[0]); return r; })
     /* An aggregate without any solution still returns one empty row; undated titles go to the end. */
     .then(r => t.pick ? t.pick(r) : r.filter(x => x.doc || x.person || x.mandate))
     .then(r => t.pick ? r : [...new Map(r.map(x => [x.doc || x.person || x.mandate, x])).values()])   /* a title can have two citations */

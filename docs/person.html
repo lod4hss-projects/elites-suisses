@@ -136,7 +136,11 @@ function render() {
   if (D.lindas) links.push(ES.authority('https://politics.ld.admin.ch/person/' + D.lindas));
 
   live ||= ES.live(ID, { idref: links.some(l => l.key === 'idref'), wikidata: links.some(l => l.key === 'wikidata'),
-    parliament: (D.mandates || []).some(m => /g(79|81)$/.test(m.org)) });
+    parliament: (D.mandates || []).some(m => /g(79|81)$/.test(m.org)),
+    onBirthplace: (place) => {   /* only if our graph has none */
+      const el = document.getElementById('birthplace');
+      if (el && place && !((D.birth || [])[0] || {}).placeLabel) el.innerHTML = `<a href="${ES.esc(place.other)}" target="_blank" rel="noopener">${ES.esc(place.label)}</a><br><small class="source">Wikidata</small>`;
+    } });
 
   const mand = D.mandates || [];
   const edu = D.education || [];
@@ -165,7 +169,7 @@ function render() {
           <li><span>${ES.t('person.born')}</span><span>${ES.year(b.birth) || '–'}</span></li>
           <li><span>${ES.t('person.died')}</span><span>${ES.year(b.death) || '–'}</span></li>
           <li><span>${ES.t('person.gender')}</span><span>${ES.genderPill(b.gender) || '–'}</span></li>
-          <li><span>${ES.t('person.birthplace')}</span><span>${ES.esc(birth.placeLabel || '–')}</span></li>
+          <li><span>${ES.t('person.birthplace')}</span><span id="birthplace">${ES.esc(birth.placeLabel || '–')}</span></li>
         </ul>
       </div>
       <div class="panel"><h2>${ES.t('person.family')}</h2>
