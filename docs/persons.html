@@ -49,7 +49,7 @@ const PAGE = 25;
 const st = { q: '', g: '', from: '', to: '', sort: 'name', page: 1 };
 /* Filters that come from links (charts, key figures) – shown as removable chips. */
 const EXTRA = {
-  active: /^\d{4}$/, type: /^[1-9]$/, org: /^g\d+$/, born: /^gp\d+$/, disc: /^stu-dis\d+$/,
+  active: /^\d{4}$/, type: /^[1-9]$/, bornwd: /^Q\d+$/, org: /^g\d+$/, born: /^gp\d+$/, disc: /^stu-dis\d+$/,
   deg: /^stu-tit\d+$/, inst: /^g\d+$/, edu: /^1$/, wd: /^1$/,
 };
 const FORM = ['q', 'g', 'from', 'to', 'sort'];
@@ -77,6 +77,12 @@ function whereClause() {
     w.push(`FILTER EXISTS { ${inner} }`);
   }
   if (st.born) w.push(`FILTER EXISTS { ?bEv crm:P98 ?person ; sdh:P6 es:${st.born} }`);
+  /* Birthplace in Wikidata, only for persons without one in our graph */
+  if (st.bornwd) w.push(`FILTER NOT EXISTS { ?ownBirth crm:P98 ?person ; sdh:P6 ?ownPlace }
+  { SELECT DISTINCT ?person WHERE {
+    { SELECT ?item WHERE { SERVICE <https://qlever.dev/api/wikidata> {
+      ?item <http://www.wikidata.org/prop/direct/P19> <http://www.wikidata.org/entity/${st.bornwd}> ; <http://www.wikidata.org/prop/direct/P6231> ?number } } }
+    ?person owl:sameAs ?item } }`);
   if (st.disc || st.deg || st.inst || st.edu) {
     const c = [`?edu sdh-sls:P9 ?person`];
     if (st.disc) c.push(`sdh-sls:P25 es:${st.disc}`);
@@ -94,6 +100,10 @@ async function labelOf(id) {
   if (!labelCache[id]) labelCache[id] = ES.sparql(`SELECT ?l WHERE { es:${id} sdh-short:P9 ?l } LIMIT 1`).then(r => r[0]?.l || id).catch(() => id);
   return labelCache[id];
 }
+const placeOf = (q) => ES.sparql(`SELECT ?l ?g WHERE { SERVICE <https://qlever.dev/api/wikidata> {
+  OPTIONAL { <http://www.wikidata.org/entity/${q}> <http://www.w3.org/2000/01/rdf-schema#label> ?l . FILTER(LANG(?l) = "${ES.lang}") }
+  OPTIONAL { <http://www.wikidata.org/entity/${q}> <http://www.w3.org/2000/01/rdf-schema#label> ?g . FILTER(LANG(?g) IN ("mul", "en")) } } } LIMIT 1`)
+  .then(r => r[0]?.l || r[0]?.g || q).catch(() => q);
 async function renderChips() {
   const el = document.getElementById('chips');
   const items = [];
@@ -101,6 +111,7 @@ async function renderChips() {
   if (st.type) items.push(['type', ES.t('type.' + st.type)]);
   if (st.org) items.push(['org', ES.t('persons.f.org', { o: await labelOf(st.org) })]);
   if (st.born) items.push(['born', ES.t('persons.f.born', { p: await labelOf(st.born) })]);
+  if (st.bornwd) items.push(['bornwd', ES.t('persons.f.bornwd', { p: await placeOf(st.bornwd) })]);
   if (st.disc) items.push(['disc', ES.t('persons.f.disc', { d: await labelOf(st.disc) })]);
   if (st.deg) items.push(['deg', ES.t('persons.f.deg', { d: await labelOf(st.deg) })]);
   if (st.inst) items.push(['inst', ES.t('persons.f.inst', { i: await labelOf(st.inst) })]);

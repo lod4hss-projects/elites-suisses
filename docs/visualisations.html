@@ -30,6 +30,7 @@
         <a href="#organisations" data-i18n="viz.orgs.t"></a>
         <a href="#books" data-i18n="viz.books.t"></a>
         <a href="#academic" data-i18n="viz.ac.t"></a>
+        <a href="#families" data-i18n="viz.kin.t"></a>
       </nav>
     </div>
   </section>
@@ -84,8 +85,11 @@
           </div>
         </div>
         <div class="map" id="map"></div>
+        <div class="legend" id="mapLegend" role="group"></div>
         <p class="click-hint" data-i18n="viz.hint.map"></p>
+        <p class="note"><span id="mapCount"></span> <span data-i18n="viz.map.note"></span></p>
         <div id="mapQuery"></div>
+        <div id="mapWikiQuery"></div>
       </article>
 
       <article class="viz" id="education">
@@ -142,6 +146,22 @@
         <div id="acQuery"></div>
       </article>
 
+      <article class="viz" id="families">
+        <div class="viz-head">
+          <div><p class="eyebrow">09</p><h2 data-i18n="viz.kin.t"></h2><p data-i18n="viz.kin.d"></p></div>
+          <div class="controls">
+            <label for="kinShow" data-i18n="viz.net.min"></label>
+            <select id="kinShow"><option value="big" data-i18n="viz.kin.big"></option><option value="all" data-i18n="common.all"></option></select>
+            <span class="seg"><button type="button" id="kinOut" data-i18n-attr="aria-label:viz.net.out">−</button><button type="button" id="kinIn" data-i18n-attr="aria-label:viz.net.in">+</button></span>
+          </div>
+        </div>
+        <div class="chart" id="kinChart"></div>
+        <div class="legend" id="kinLegend"></div>
+        <p class="click-hint" data-i18n="viz.kin.hint"></p>
+        <p class="note"><span id="kinCount"></span> <span data-i18n="viz.kin.note"></span></p>
+        <div id="kinQuery"></div>
+      </article>
+
     </div>
   </section>
 </main>
@@ -195,6 +215,29 @@ SELECT ?place ?label ?point ?generation (COUNT(?person) AS ?n) WHERE {
   BIND(IF(?year < 1801, 1775, IF(?year > 1975, 1976, 1801 + 25 * FLOOR((?year - 1801) / 25))) AS ?generation)
 }
 GROUP BY ?place ?label ?point ?generation`,
+
+  /* Places of birth for persons without one in our graph */
+  mapWiki: () => `PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+# Federated query: birthplaces from Wikidata (P19, through QLever) for persons whose birthplace our graph does not know
+SELECT ?place (SAMPLE(?name) AS ?label) (SAMPLE(?coordinates) AS ?point) ?generation (COUNT(DISTINCT ?person) AS ?n) WHERE {
+  {
+    SELECT ?item ?place ?name ?coordinates WHERE {
+      SERVICE <https://qlever.dev/api/wikidata> {
+        ?item wdt:P6231 ?number ; wdt:P19 ?place .
+        ?place wdt:P625 ?coordinates .
+        OPTIONAL { ?place rdfs:label ?local . FILTER(LANG(?local) = "${ES.lang}") }
+        OPTIONAL { ?place rdfs:label ?general . FILTER(LANG(?general) = "en") }
+        BIND(COALESCE(?local, ?general) AS ?name)
+      }
+    }
+  }
+  ?person owl:sameAs ?item ; sdh-short:P2 ?year .
+  FILTER(?year > 0)
+  FILTER NOT EXISTS { ?birth crm:P98 ?person ; sdh:P6 ?own }
+  BIND(IF(?year < 1801, 1775, IF(?year > 1975, 1976, 1801 + 25 * FLOOR((?year - 1801) / 25))) AS ?generation)
+}
+GROUP BY ?place ?generation`,
 
   degrees: `
 SELECT ?degree ?label (COUNT(?e) AS ?n) WHERE {
@@ -269,6 +312,25 @@ SELECT DISTINCT ?advisor ?advisorName ?student ?studentName WHERE {
   }
   ?advisor owl:sameAs ?a ; sdh-short:P9 ?advisorName .
   ?student owl:sameAs ?s ; sdh-short:P9 ?studentName .
+}`,
+
+  kin: `PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+# Federated query: family relations between two persons of our graph, from Wikidata through QLever
+# P22 father · P25 mother · P40 child · P26 spouse · P3373 sibling · P1038 relative · P6231 identifier of the Swiss elites database
+SELECT DISTINCT ?relation ?a ?aName ?b ?bName WHERE {
+  {
+    SELECT DISTINCT ?x ?y ?relation WHERE {
+      SERVICE <https://qlever.dev/api/wikidata> {
+        ?x wdt:P6231 ?idX . ?y wdt:P6231 ?idY .
+        { { ?x wdt:P40 ?y } UNION { ?y wdt:P22 ?x } UNION { ?y wdt:P25 ?x } BIND("parent" AS ?relation) }
+        UNION { ?x wdt:P26 ?y . BIND("spouse" AS ?relation) }
+        UNION { ?x wdt:P3373 ?y . BIND("sibling" AS ?relation) }
+        UNION { ?x wdt:P1038 ?y . BIND("relative" AS ?relation) }
+      }
+    }
+  }
+  ?a owl:sameAs ?x ; sdh-short:P9 ?aName .
+  ?b owl:sameAs ?y ; sdh-short:P9 ?bName .
 }`,
 };
 
@@ -361,27 +423,47 @@ function initMap() {
   }).addTo(map);
   layer = L.layerGroup().addTo(map);
 }
+const MAP_SOURCES = { own: '#c2559f', wiki: '#37b5b8' }, mapShown = new Set(Object.keys(MAP_SOURCES));
+function mapLegend() {
+  const el = document.getElementById('mapLegend');
+  el.innerHTML = Object.entries(MAP_SOURCES).map(([k, c]) => `<button type="button" data-k="${k}" aria-pressed="${mapShown.has(k)}"><i style="background:${c}"></i>${ES.t('viz.map.' + k)}</button>`).join('');
+  el.querySelectorAll('button').forEach(b => b.onclick = () => {
+    const k = b.dataset.k;
+    if (mapShown.has(k)) { if (mapShown.size > 1) mapShown.delete(k); } else mapShown.add(k);
+    mapLegend(); drawMap();
+  });
+}
+const loadMapWiki = () => {
+  const query = Q.mapWiki();
+  ES.queryBox(document.getElementById('mapWikiQuery'), query);
+  return ES.sparql(query).then(r => { state.mapWiki = r; drawMap(); }).catch(e => console.error(e));
+};
 function drawMap() {
   if (!state.map || !map) return;
+  mapLegend();
   const gens = state.mapGens;
   const idx = +document.getElementById('mapGen').value;
   const sel = idx === 0 ? null : gens[idx - 1];
   document.getElementById('mapGenLabel').textContent = sel === null ? ES.t('viz.map.allGen') : genLabel(sel);
   const places = {};
-  state.map.forEach(r => {
+  const sources = { own: state.map, wiki: state.mapWiki || [] }, total = { own: 0, wiki: 0 };
+  Object.entries(sources).forEach(([source, rows]) => rows.forEach(r => {
     if (sel !== null && Math.round(+r.generation) !== sel) return;
-    const p = places[r.place] ||= { id: ES.localId(r.place), label: r.label, point: r.point, n: 0 };
+    total[source] += +r.n;
+    if (!mapShown.has(source)) return;
+    const p = places[r.place] ||= { id: source === 'own' ? ES.localId(r.place) : r.place.split('/').pop(), source, label: r.label || r.place.split('/').pop(), point: r.point, n: 0 };
     p.n += +r.n;
-  });
+  }));
+  document.getElementById('mapCount').textContent = ES.t('viz.map.count', { o: ES.fmt(total.own), w: state.mapWiki ? ES.fmt(total.wiki) : '…' });
   layer.clearLayers();
   const max = Math.max(1, ...Object.values(places).map(p => p.n));
   Object.values(places).sort((a, b) => b.n - a.n).forEach(p => {
     const m = p.point.match(/POINT\(\s*([-\d.]+)\s+([-\d.]+)\s*\)/i);
     if (!m) return;
     L.circleMarker([+m[2], +m[1]], {
-      radius: 3 + 22 * Math.sqrt(p.n / max), color: '#25415d', weight: 1, fillColor: '#c2559f', fillOpacity: .55,
-    }).bindTooltip(`<b>${ES.esc(p.label)}</b><br>${ES.fmt(p.n)} ${ES.t('common.persons')} ↗`)
-      .on('click', () => { location.href = personsUrl({ born: p.id, ...(sel === null ? {} : genRange(sel)) }); })
+      radius: 3 + 22 * Math.sqrt(p.n / max), color: '#25415d', weight: 1, fillColor: MAP_SOURCES[p.source], fillOpacity: .55,
+    }).bindTooltip(`<b>${ES.esc(p.label)}</b><br>${ES.fmt(p.n)} ${ES.t('common.persons')} (${ES.t('viz.map.' + p.source)}) ↗`)
+      .on('click', () => { location.href = personsUrl({ [p.source === 'own' ? 'born' : 'bornwd']: p.id, ...(sel === null ? {} : genRange(sel)) }); })
       .addTo(layer);
   });
 }
@@ -432,23 +514,41 @@ async function drawBooks() {
 }
 
 /* ======================= 8 academic family tree ======================= */
-/* The links of the largest group of persons who are connected with each other. */
-function largestGroup(links) {
+/* The links of the groups of connected persons that have at least min persons, or of the largest group. */
+function groups(links, min) {
   const root = new Map(), find = (x) => { while (root.get(x) !== x) x = root.get(x); return x; };
   links.forEach(l => [l.a, l.b].forEach(x => { if (!root.has(x)) root.set(x, x); }));
   links.forEach(l => root.set(find(l.a), find(l.b)));
-  const size = d3.rollup(root.keys(), v => v.length, find), top = d3.greatest(size, d => d[1])[0];
-  return links.filter(l => find(l.a) === top);
+  const size = d3.rollup(root.keys(), v => v.length, find), limit = min || d3.max(size.values());
+  return links.filter(l => size.get(find(l.a)) >= limit);
 }
 let acView = null;
 function drawAcademic() {
   if (!state.academic) return;
   const all = state.academic.map(r => ({ a: ES.localId(r.advisor), nameA: r.advisorName.trim(), b: ES.localId(r.student), nameB: r.studentName.trim(), n: 1 }));
-  const links = document.getElementById('acShow').value === 'all' ? all : largestGroup(all), names = new Map();
+  const links = document.getElementById('acShow').value === 'all' ? all : groups(all), names = new Map();
   links.forEach(l => { names.set(l.a, l.nameA); names.set(l.b, l.nameB); });
   document.getElementById('acCount').textContent = ES.t('viz.net.count', { p: ES.fmt(names.size), n: ES.fmt(links.length) });
   acView = ES.charts.network(document.getElementById('acChart'),
     [...names].map(([id, label]) => ({ id, label, href: ES.href('person.html?id=' + id) + '#academicPanel' })), links, { arrows: true });
+}
+
+/* ======================= 9 families ======================= */
+const KIN = { parent: '#25415d', spouse: '#d6002b', sibling: '#37b5b8', relative: '#b9a16b' };   /* in this order of precedence */
+let kinView = null;
+function drawKin() {
+  if (!state.kin) return;
+  const pairs = new Map();
+  Object.keys(KIN).forEach(k => state.kin.filter(r => r.relation === k).forEach(r => {
+    const a = ES.localId(r.a), b = ES.localId(r.b), key = [a, b].sort().join(' ');
+    if (a !== b && !pairs.has(key)) pairs.set(key, { a, nameA: r.aName.trim(), b, nameB: r.bName.trim(), n: 1, color: KIN[k], kind: ES.t('viz.kin.' + k), undirected: k !== 'parent', k });
+  }));
+  const all = [...pairs.values()], links = document.getElementById('kinShow').value === 'all' ? all : groups(all, 4), names = new Map();
+  links.forEach(l => { names.set(l.a, l.nameA); names.set(l.b, l.nameB); });
+  document.getElementById('kinCount').textContent = ES.t('viz.net.count', { p: ES.fmt(names.size), n: ES.fmt(links.length) });
+  document.getElementById('kinLegend').innerHTML = Object.entries(KIN).map(([k, c]) => `<span><i style="background:${c}"></i>${ES.t('viz.kin.' + k)} (${ES.fmt(links.filter(l => l.k === k).length)})</span>`).join('');
+  kinView = ES.charts.network(document.getElementById('kinChart'),
+    [...names].map(([id, label]) => ({ id, label, href: ES.href('person.html?id=' + id) + '#kinPanel' })), links, { arrows: true });
 }
 
 /* ======================= wiring ======================= */
@@ -459,6 +559,7 @@ function queryBoxes() {
   ES.queryBox(document.getElementById('mapQuery'), Q.map);
   ES.queryBox(document.getElementById('orgQuery'), Q.orgs);
   ES.queryBox(document.getElementById('acQuery'), Q.academic);
+  ES.queryBox(document.getElementById('kinQuery'), Q.kin);
 }
 
 function load(key, query, elId, draw) {
@@ -486,12 +587,17 @@ ES.init(() => {
     const s = document.getElementById('mapGen');
     s.max = state.mapGens.length; s.addEventListener('input', drawMap);
     drawMap();
+    loadMapWiki();
   }).catch(e => ES.fail(document.getElementById('map'), e));
   ES.sparql(Q.degrees).then(r => { state.degrees = r; fillDegrees(); }).catch(() => {});
   fillDegrees();
   drawEdu();
   drawBooks();
-  load('academic', Q.academic, 'acChart', drawAcademic);
+  /* one after the other, because QLever limits the number of requests */
+  load('academic', Q.academic, 'acChart', drawAcademic).then(() => load('kin', Q.kin, 'kinChart', drawKin));
+  document.getElementById('kinShow').addEventListener('change', drawKin);
+  document.getElementById('kinIn').onclick = () => kinView && kinView.zoomBy(1.5);
+  document.getElementById('kinOut').onclick = () => kinView && kinView.zoomBy(1 / 1.5);
   document.getElementById('acShow').addEventListener('change', drawAcademic);
   document.getElementById('acIn').onclick = () => acView && acView.zoomBy(1.5);
   document.getElementById('acOut').onclick = () => acView && acView.zoomBy(1 / 1.5);
@@ -500,9 +606,9 @@ ES.init(() => {
   genderLegend('genLegend', 'gen', drawGen);
   document.addEventListener('es:lang', () => {
     genderLegend('compLegend', 'comp', drawComp); genderLegend('genLegend', 'gen', drawGen);
-    queryBoxes(); drawComp(); drawWomen(); drawGen(); drawMap(); drawOrgs(); fillDegrees(); drawEdu(); drawBooks(); drawAcademic();
+    queryBoxes(); drawComp(); drawWomen(); drawGen(); drawMap(); loadMapWiki(); drawOrgs(); fillDegrees(); drawEdu(); drawBooks(); drawAcademic(); drawKin();
   });
-  ES.onResize(() => { drawComp(); drawWomen(); drawGen(); drawOrgs(); drawEdu(); drawBooks(); drawAcademic(); });
+  ES.onResize(() => { drawComp(); drawWomen(); drawGen(); drawOrgs(); drawEdu(); drawBooks(); drawAcademic(); drawKin(); });
 });
 </script>
 </body>
