@@ -34,3 +34,11 @@ cd docs && python -m http.server 9999
 Person pages link to [LINDAS](https://lindas.admin.ch) (`https://politics.ld.admin.ch/person/<id>`)
 where the person is known there. The links are kept in `docs/data/lindas_links.csv`, not in the
 triplestore. `python3 scripts/link_lindas.py` rebuilds the file; the script describes the method.
+
+## Queries to other sources
+
+The person page asks IdRef/Sudoc, the German National Library (DNB) and LINDAS live, through
+federated queries of our endpoint (`docs/assets/js/live.js`). IdRef cuts off large answers without
+an error, so a query must be restricted to one person or one organisation. The network of persons
+who wrote together is therefore calculated beforehand: `python3 scripts/coauthors.py` writes
+`docs/data/coauthors.csv`.

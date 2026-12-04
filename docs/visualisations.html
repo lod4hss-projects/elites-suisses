@@ -29,6 +29,7 @@
         <a href="#education" data-i18n="viz.edu.t"></a>
         <a href="#organisations" data-i18n="viz.orgs.t"></a>
         <a href="#books" data-i18n="viz.books.t"></a>
+        <a href="#coauthors" data-i18n="viz.co.t"></a>
       </nav>
     </div>
   </section>
@@ -124,6 +125,20 @@
         <p class="click-hint" data-i18n="viz.hint.books"></p>
         <p class="note" data-i18n="viz.books.note"></p>
         <div id="booksQuery"></div>
+      </article>
+
+      <article class="viz" id="coauthors">
+        <div class="viz-head">
+          <div><p class="eyebrow">08</p><h2 data-i18n="viz.co.t"></h2><p data-i18n="viz.co.d"></p></div>
+          <div class="controls">
+            <label for="coMin" data-i18n="viz.co.min"></label>
+            <select id="coMin"><option value="0" data-i18n="viz.co.group"></option><option value="1">≥ 1</option><option value="2">≥ 2</option><option value="3">≥ 3</option><option value="5">≥ 5</option></select>
+            <span class="seg"><button type="button" id="coOut" data-i18n-attr="aria-label:viz.co.out">−</button><button type="button" id="coIn" data-i18n-attr="aria-label:viz.co.in">+</button></span>
+          </div>
+        </div>
+        <div class="chart" id="coChart"></div>
+        <p class="click-hint" data-i18n="viz.co.hint"></p>
+        <p class="note"><span id="coCount"></span> <span data-i18n="viz.co.note"></span></p>
       </article>
 
     </div>
@@ -399,6 +414,28 @@ async function drawBooks() {
   } catch (e) { if (body === state.booksBody()) ES.fail(el, e); }
 }
 
+/* ======================= 8 co-authors ======================= */
+/* Computed beforehand by scripts/coauthors.py, because one query over all persons would be cut off by IdRef. */
+let coView = null;
+/* The links of the largest group of persons who are connected with each other. */
+function largestGroup(links) {
+  const root = new Map(), find = (x) => { while (root.get(x) !== x) x = root.get(x); return x; };
+  links.forEach(l => [l.a, l.b].forEach(x => { if (!root.has(x)) root.set(x, x); }));
+  links.forEach(l => root.set(find(l.a), find(l.b)));
+  const size = d3.rollup(root.keys(), v => v.length, find), top = d3.greatest(size, d => d[1])[0];
+  return links.filter(l => find(l.a) === top);
+}
+function drawCo() {
+  const el = document.getElementById('coChart');
+  if (!state.co) return;
+  const min = +document.getElementById('coMin').value, names = new Map();
+  const links = min ? state.co.filter(l => l.n >= min) : largestGroup(state.co);
+  links.forEach(l => { names.set(l.a, l.nameA); names.set(l.b, l.nameB); });
+  document.getElementById('coCount').textContent = ES.t('viz.co.count', { p: ES.fmt(names.size), n: ES.fmt(links.length) });
+  coView = ES.charts.network(el, [...names].map(([id, label]) => ({ id, label, href: ES.href('person.html?id=' + id) + '#coauthorsPanel' })), links,
+    { unit: ES.t('viz.co.unit') });
+}
+
 /* ======================= wiring ======================= */
 function queryBoxes() {
   ES.queryBox(document.getElementById('compQuery'), Q.comp);
@@ -438,14 +475,20 @@ ES.init(() => {
   fillDegrees();
   drawEdu();
   drawBooks();
+  ES.loading(document.getElementById('coChart'));
+  d3.csv('data/coauthors.csv', r => ({ a: r.a, nameA: r.name_a.trim(), b: r.b, nameB: r.name_b.trim(), n: +r.documents }))
+    .then(r => { state.co = r; drawCo(); }).catch(e => ES.fail(document.getElementById('coChart'), e));
+  document.getElementById('coMin').addEventListener('change', drawCo);
+  document.getElementById('coIn').onclick = () => coView && coView.zoomBy(1.5);
+  document.getElementById('coOut').onclick = () => coView && coView.zoomBy(1 / 1.5);
 
   genderLegend('compLegend', 'comp', drawComp);
   genderLegend('genLegend', 'gen', drawGen);
   document.addEventListener('es:lang', () => {
     genderLegend('compLegend', 'comp', drawComp); genderLegend('genLegend', 'gen', drawGen);
-    queryBoxes(); drawComp(); drawWomen(); drawGen(); drawMap(); drawOrgs(); fillDegrees(); drawEdu(); drawBooks();
+    queryBoxes(); drawComp(); drawWomen(); drawGen(); drawMap(); drawOrgs(); fillDegrees(); drawEdu(); drawBooks(); drawCo();
   });
-  ES.onResize(() => { drawComp(); drawWomen(); drawGen(); drawOrgs(); drawEdu(); drawBooks(); });
+  ES.onResize(() => { drawComp(); drawWomen(); drawGen(); drawOrgs(); drawEdu(); drawBooks(); drawCo(); });
 });
 </script>
 </body>
