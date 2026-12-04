@@ -118,7 +118,7 @@ ES.charts.hbar = function (el, data, opts = {}) {
 
 /* Network. links: [{a, b, n}], nodes: [{id, label, href}]. Zoom with the wheel while holding Ctrl/Cmd, or with two fingers. */
 ES.charts.network = function (el, nodes, links, opts = {}) {
-  const { svg, g, w, h } = frame(el, { height: opts.height || 620, margin: { top: 0, right: 0, bottom: 0, left: 0 } });
+  const { svg, g, w, h } = frame(el, { height: opts.height || Math.max(400, Math.min(620, el.clientWidth * .7)), margin: { top: 0, right: 0, bottom: 0, left: 0 } });
   svg.style('overflow', 'hidden');
   const ns = nodes.map(d => ({ ...d, degree: 0 })), by = new Map(ns.map(d => [d.id, d]));
   const ls = links.map(l => ({ source: by.get(l.a), target: by.get(l.b), n: l.n }));
