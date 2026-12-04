@@ -46,7 +46,7 @@
         <p data-i18n-html="desc.lod2"></p>
         <div class="panel">
           <ul class="facts">
-            <li><span data-i18n="desc.endpoint"></span><span><a id="epLink" target="_blank" rel="noopener" style="word-break:break-all"></a></span></li>
+            <li><span data-i18n="desc.endpoint"></span><span><code id="epUrl" style="word-break:break-all"></code><br><a id="epLink" target="_blank" rel="noopener" data-i18n="common.runQuery"></a></span></li>
             <li><span data-i18n="desc.graph"></span><span><code id="graphName"></code></span></li>
             <li><span data-i18n="desc.ns"></span><span><code id="nsName"></code></span></li>
             <li><span data-i18n="desc.repo"></span><span><a href="https://github.com/lod4hss-projects/elites-suisses" target="_blank" rel="noopener">lod4hss-projects/elites-suisses</a></span></li>
@@ -81,7 +81,8 @@ ORDER BY DESC(?start)
 LIMIT 12`;
 
 ES.init(() => {
-  const ep = document.getElementById('epLink'); ep.href = ES.ENDPOINT; ep.textContent = ES.ENDPOINT;
+  document.getElementById('epUrl').textContent = ES.ENDPOINT;
+  document.getElementById('epLink').href = ES.queryUrl(EX_Q);
   document.getElementById('graphName').textContent = ES.GRAPH;
   document.getElementById('nsName').textContent = ES.NS;
   const box = document.getElementById('exampleTable');

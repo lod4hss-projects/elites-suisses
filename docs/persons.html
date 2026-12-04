@@ -84,7 +84,7 @@ function whereClause() {
     if (st.inst) c.push(`sdh-sls:P17 es:${st.inst}`);
     w.push(`FILTER EXISTS { ${c.join(' ; ')} }`);
   }
-  if (st.wd) w.push(`FILTER EXISTS { ?person owl:sameAs ?anyWd }`);
+  if (st.wd) w.push(`FILTER EXISTS { ?person owl:sameAs ?anyWd . FILTER(CONTAINS(STR(?anyWd), "wikidata.org")) }`);
   return w.map(l => '  ' + l).join('\n');
 }
 
@@ -113,13 +113,13 @@ async function renderChips() {
 function listQuery() {
   const order = { name: 'ASC(LCASE(STR(?name)))', birth: 'ASC(?birth) ASC(?name)', mand: 'DESC(?mandates) ASC(?name)' }[st.sort];
   return `
-SELECT ?person ?name ?birth ?death ?gender (COUNT(DISTINCT ?m) AS ?mandates) (SAMPLE(?wd) AS ?wikidata) WHERE {
+SELECT ?person ?name ?birth ?death ?gender (COUNT(DISTINCT ?m) AS ?mandates) (GROUP_CONCAT(DISTINCT STR(?same); separator=" ") AS ?sameAs) WHERE {
 ${whereClause()}
   OPTIONAL { ?person sdh-short:P2 ?birth }
   OPTIONAL { ?person sdh-short:P13 ?death }
   OPTIONAL { ?person sdh-slc:P23 ?gender }
   OPTIONAL { ?m sdh-slc:P1 ?person }
-  OPTIONAL { ?person owl:sameAs ?wd }
+  OPTIONAL { ?person owl:sameAs ?same }
 }
 GROUP BY ?person ?name ?birth ?death ?gender
 ORDER BY ${order}
@@ -144,7 +144,7 @@ function render() {
       const unil = ES.unilUrl(r.person);
       return `<tr><td>${ES.personLink(r.person, r.name)}</td><td>${ES.life(r.birth, r.death)}</td><td>${ES.genderPill(r.gender)}</td>
         <td class="num">${ES.fmt(r.mandates)}</td>
-        <td>${r.wikidata ? `<a class="pill wd" href="${ES.esc(r.wikidata)}" target="_blank" rel="noopener">Wikidata</a> ` : ''}${unil ? `<a class="pill" href="${unil}" target="_blank" rel="noopener">UNIL</a>` : ''}</td></tr>`;
+        <td>${ES.authorities(r.sameAs).map(l => `<a class="pill wd" href="${ES.esc(l.uri)}" target="_blank" rel="noopener">${ES.esc(l.name)}</a> `).join('')}${unil ? `<a class="pill" href="${unil}" target="_blank" rel="noopener">UNIL</a>` : ''}</td></tr>`;
     }).join('')}</tbody></table></div>`;
   const pages = total ? Math.max(1, Math.ceil(total / PAGE)) : null;
   pg.innerHTML = `<span>${total !== null ? ES.t('common.results', { n: ES.fmt(total) }) + ' · ' : ''}${pages ? ES.t('common.page', { p: st.page, n: ES.fmt(pages) }) : ''}</span>

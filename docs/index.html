@@ -120,7 +120,7 @@ SELECT ?persons ?women ?orgs ?memb ?edu ?wd WHERE {
   { SELECT (COUNT(?o) AS ?orgs) WHERE { ?o a crm:E74 } }
   { SELECT (COUNT(?m) AS ?memb) WHERE { ?m a sdh-slc:C5 } }
   { SELECT (COUNT(?e) AS ?edu) WHERE { ?e a sdh-sls:C7 } }
-  { SELECT (COUNT(DISTINCT ?p) AS ?wd) WHERE { ?p a crm:E21 ; owl:sameAs ?w } }
+  { SELECT (COUNT(DISTINCT ?p) AS ?wd) WHERE { ?p a crm:E21 ; owl:sameAs ?w . FILTER(CONTAINS(STR(?w), "wikidata.org")) } }
 }`;
 
 const YEARS_Q = `

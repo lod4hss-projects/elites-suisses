@@ -3,6 +3,8 @@ window.ES = window.ES || {};
 
 /* ---------- SPARQL ---------- */
 ES.ENDPOINT = 'https://swiss-elites.lod4hss.cloud/wisski/endpoint/default_wisski_distillery_adapter';
+/* Public SPARQL editor: links for readers go here, not to the WissKI back office behind ES.ENDPOINT. */
+ES.SPARQL_GUI = 'https://lod4hss.org/elites_suisses_data/triplexplo/matgui/index.html';
 ES.GRAPH = 'https://swiss-elites.lod4hss.cloud/resource/';
 ES.NS = 'https://elites-suisses.lod4hss.org/resource/';
 
@@ -39,7 +41,16 @@ ES.sparql = async function (body) {
   p.catch(() => _cache.delete(query));
   return p;
 };
-ES.queryUrl = (body) => ES.ENDPOINT + '?query=' + encodeURIComponent(ES.q(body));
+ES.guiUrl = (query) => ES.SPARQL_GUI + '?endpoint=' + encodeURIComponent(ES.ENDPOINT) + '&query=' + encodeURIComponent(query);
+ES.queryUrl = (body) => ES.guiUrl(ES.q(body));
+
+/* Starting point for the general links to the SPARQL editor. */
+ES.SAMPLE_QUERY = `
+SELECT ?person ?name ?birth WHERE {
+  ?person a crm:E21 ; sdh-short:P9 ?name .
+  OPTIONAL { ?person sdh-short:P2 ?birth }
+}
+LIMIT 50`;
 
 /* Escape a user string for use inside a SPARQL "..." literal. */
 ES.lit = (s) => String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[\n\r]/g, ' ');
@@ -64,6 +75,17 @@ ES.genderPill = (g) => !g ? '' : ES.isWoman(g)
 ES.year = (v) => (v && v !== '0') ? v : '';
 ES.life = (b, d) => { b = ES.year(b); d = ES.year(d); return b || d ? `${b || '?'}${d ? '–' + d : (b ? '–' : '')}` : ''; };
 ES.unilUrl = (uri) => { const m = ES.localId(uri).match(/^p(\d+)$/); return m ? `https://elitessuisses.unil.ch/p/${m[1]}` : null; };
+/* Name of the authority behind an owl:sameAs target (Wikidata, IdRef, otherwise the host) and its identifier. */
+ES.authority = (uri) => {
+  let m;
+  if ((m = uri.match(/wikidata\.org\/(?:entity|wiki)\/(Q\d+)/))) return { uri, key: 'wikidata', name: 'Wikidata', id: m[1] };
+  if ((m = uri.match(/idref\.fr\/(\d{8}[\dX])/))) return { uri, key: 'idref', name: 'IdRef', id: m[1] };
+  if ((m = uri.match(/politics\.ld\.admin\.ch\/person\/(\d+)/))) return { uri, key: 'lindas', name: 'LINDAS', id: m[1] };
+  return { uri, key: '', name: uri.replace(/^https?:\/\//, '').split('/')[0], id: '' };
+};
+/* Space-separated GROUP_CONCAT of owl:sameAs targets → authorities, Wikidata first. */
+ES.authorities = (uris) => (uris || '').split(' ').filter(Boolean).map(ES.authority)
+  .sort((a, b) => (b.key === 'wikidata') - (a.key === 'wikidata') || a.uri.localeCompare(b.uri));
 ES.debounce = (fn, ms = 300) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 
 ES.loading = (el) => { el.innerHTML = `<div class="status"><span class="spinner"></span>${ES.t('common.loading')}</div>`; };
@@ -160,7 +182,7 @@ ES.renderFooter = function () {
       <div>
         <h4 data-i18n="footer.data"></h4>
         <ul>
-          <li><a href="${ES.ENDPOINT}" target="_blank" rel="noopener" data-i18n="footer.endpoint"></a></li>
+          <li><a href="${ES.queryUrl(ES.SAMPLE_QUERY)}" target="_blank" rel="noopener" data-i18n="footer.endpoint"></a></li>
           <li><a href="https://elitessuisses.unil.ch" target="_blank" rel="noopener" data-i18n="footer.original"></a></li>
           <li><a href="https://ontome.net/project/269" target="_blank" rel="noopener" data-i18n="footer.ontome"></a></li>
           <li><a href="https://github.com/lod4hss-projects/elites-suisses" target="_blank" rel="noopener" data-i18n="footer.repo"></a></li>

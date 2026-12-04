@@ -32,12 +32,12 @@ const P = `es:${ID}`;
 
 const Q = {
   base: `
-SELECT ?name ?birth ?death ?gender (GROUP_CONCAT(DISTINCT STR(?wd); separator=" ") AS ?wikidata) WHERE {
+SELECT ?name ?birth ?death ?gender (GROUP_CONCAT(DISTINCT STR(?same); separator=" ") AS ?sameAs) WHERE {
   ${P} a crm:E21 ; sdh-short:P9 ?name .
   OPTIONAL { ${P} sdh-short:P2 ?birth }
   OPTIONAL { ${P} sdh-short:P13 ?death }
   OPTIONAL { ${P} sdh-slc:P23 ?gender }
-  OPTIONAL { ${P} owl:sameAs ?wd }
+  OPTIONAL { ${P} owl:sameAs ?same }
 }
 GROUP BY ?name ?birth ?death ?gender`,
   birth: `
@@ -83,6 +83,11 @@ ORDER BY ?year`,
 
 const D = {};
 
+/* Links to LINDAS are not in the triplestore; see scripts/link_lindas.py. */
+const lindasId = () => d3.csv('data/lindas_links.csv')
+  .then(rows => (rows.find(r => r.person === ID) || {}).lindas)
+  .catch(() => null);
+
 function table(cols, rows) {
   return `<div class="table-wrap"><table class="data"><thead><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead>
     <tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -125,7 +130,8 @@ function render() {
   const birth = (D.birth || [])[0] || {};
   const none = `<p class="empty">${ES.t('person.none')}</p>`;
   const uri = ES.NS + ID, unil = ES.unilUrl(uri);
-  const wds = (b.wikidata || '').split(' ').filter(Boolean);
+  const links = ES.authorities(b.sameAs);
+  if (D.lindas) links.push(ES.authority('https://politics.ld.admin.ch/person/' + D.lindas));
 
   const mand = D.mandates || [];
   const edu = D.education || [];
@@ -162,7 +168,7 @@ function render() {
       <div class="panel"><h2>${ES.t('person.links')}</h2>
         <div class="btn-row">
           ${unil ? `<a class="btn btn-sm btn-primary" href="${unil}" target="_blank" rel="noopener">${ES.t('person.unil')} ↗</a>` : ''}
-          ${wds.map(w => `<a class="btn btn-sm" href="${ES.esc(w)}" target="_blank" rel="noopener">${ES.t('person.wikidata')} ${ES.esc(w.split('/').pop())} ↗</a>`).join('')}
+          ${links.map(l => `<a class="btn btn-sm" href="${ES.esc(l.uri)}" target="_blank" rel="noopener"${l.key ? ` title="${ES.esc(ES.t('link.' + l.key))}"` : ''}>${ES.esc((l.name + ' ' + l.id).trim())} ↗</a>`).join('')}
         </div>
         <p class="note">${ES.t('person.uri')}: <code style="word-break:break-all">${ES.esc(uri)}</code></p>
       </div>
@@ -179,8 +185,9 @@ ES.init(async () => {
   ES.loading(c);
   try {
     const keys = Object.keys(Q);
-    const res = await Promise.all(keys.map(k => ES.sparql(Q[k])));
+    const [lindas, ...res] = await Promise.all([lindasId(), ...keys.map(k => ES.sparql(Q[k]))]);
     keys.forEach((k, i) => D[k] = res[i]);
+    D.lindas = lindas;
     render();
   } catch (e) { ES.fail(c, e); }
   document.addEventListener('es:lang', render);
