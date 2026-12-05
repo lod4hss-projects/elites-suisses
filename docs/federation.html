@@ -55,26 +55,26 @@
    The query texts are taken from live.js and federated.js, the code the pages themselves use. */
 const NODES = {
   graph: { name: 'Linked Elites Suisses', host: 'swiss-elites.lod4hss.cloud', x: 120, y: 205, w: 220 },
-  wikidata: { name: 'Wikidata', host: 'qlever.dev', x: 540, y: 50 },
-  gnd: { name: 'DNB · GND', host: 'sparql.dnb.de', x: 540, y: 150 },
-  idref: { name: 'IdRef · Sudoc', host: 'data.idref.fr', x: 540, y: 260 },
+  wikidata: { name: 'Wikidata', host: 'qlever.dev', x: 540, y: 40 },
+  gnd: { name: 'DNB · GND', host: 'sparql.dnb.de', x: 540, y: 120 },
+  idref: { name: 'IdRef · Sudoc', host: 'data.idref.fr', x: 540, y: 200 },
+  curia: { name: 'LINDAS · Curia', host: 'ld.admin.ch', x: 540, y: 280 },
   zefix: { name: 'LINDAS · Zefix', host: 'ld.admin.ch', x: 540, y: 360 },
-  curia: { name: 'LINDAS · Curia', host: 'ld.admin.ch', x: 830, y: 50 },
-  dnb: { name: 'DNB', host: 'sparql.dnb.de', x: 830, y: 150 },
+  dnb: { name: 'DNB', host: 'sparql.dnb.de', x: 830, y: 120 },
 };
 const EDGES = [
   { from: 'graph', to: 'wikidata', label: 'owl:sameAs · P6231', count: 'wikidata' },
   { from: 'graph', to: 'gnd', label: 'owl:sameAs (Wikidata)' },
   { from: 'graph', to: 'idref', label: 'owl:sameAs', count: 'idref' },
+  { from: 'graph', to: 'curia', label: 'owl:sameAs', count: 'lindas' },
   { from: 'graph', to: 'zefix', key: 'fed.edge.hand', count: 'zefix', hand: true },
-  { from: 'wikidata', to: 'curia', label: 'P1307' },
   { from: 'gnd', to: 'dnb', label: 'GND' },
 ];
 const QUERIES = [
   { key: 'facts', page: 'person', ex: 'p50522', chain: ['graph', 'wikidata'], live: 'wikidata' },
   { key: 'schools', page: 'person', ex: 'p80457', chain: ['graph', 'wikidata'], live: 'schools' },
   { key: 'articles', page: 'person', ex: 'p76591', chain: ['graph', 'wikidata'], live: 'articles' },
-  { key: 'interests', page: 'person', ex: 'p82928', chain: ['graph', 'wikidata', 'curia'], live: 'interests' },
+  { key: 'interests', page: 'person', ex: 'p82928', chain: ['graph', 'curia'], live: 'interests' },
   { key: 'dnbBooks', page: 'person', ex: 'p76591', chain: ['graph', 'gnd', 'dnb'], live: 'dnbBooks' },
   { key: 'dnbAbout', page: 'person', ex: 'p76591', chain: ['graph', 'gnd', 'dnb'], live: 'dnbAbout' },
   { key: 'sudocBooks', page: 'person', ex: 'p80012', chain: ['graph', 'idref'], live: 'sudocBooks' },
@@ -199,7 +199,7 @@ async function counts() {
   const n = (host) => ES.sparql(`SELECT (COUNT(DISTINCT ?p) AS ?n) WHERE { ?p a crm:E21 ; owl:sameAs ?x . FILTER(CONTAINS(STR(?x), "${host}")) }`)
     .then(r => +r[0].n).catch(() => null);
   const zefix = d3.csv('data/zefix_links.csv').then(r => r.length).catch(() => null);
-  [st.counts.wikidata, st.counts.idref, st.counts.zefix] = await Promise.all([n('wikidata.org'), n('idref.fr'), zefix]);
+  [st.counts.wikidata, st.counts.idref, st.counts.lindas, st.counts.zefix] = await Promise.all([n('wikidata.org'), n('idref.fr'), n('politics.ld.admin.ch'), zefix]);
   drawMap();
 }
 
