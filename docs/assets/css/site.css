@@ -302,6 +302,12 @@ table.data th {
   text-align: left; text-transform: uppercase; letter-spacing: .12em; font-size: .7rem; font-weight: 650;
   color: #5b5f66; background: #f0f2f5; border-bottom: 1px solid var(--line); padding: .75rem 1rem; white-space: nowrap;
 }
+th .sort { all: unset; cursor: pointer; white-space: nowrap; }
+th .sort::after { content: '↕'; margin-left: .35em; opacity: .4; }
+th[aria-sort="ascending"] .sort::after { content: '↑'; opacity: 1; }
+th[aria-sort="descending"] .sort::after { content: '↓'; opacity: 1; }
+th .sort:hover { color: var(--navy-3); }
+th .sort:focus-visible { outline: 2px solid var(--navy-3); outline-offset: 3px; border-radius: 3px; }
 table.data td { padding: .65rem 1rem; border-bottom: 1px solid #f0f1f4; vertical-align: top; }
 table.data tbody tr:nth-child(even) { background: #fafbfc; }
 table.data tbody tr:hover { background: var(--sky-soft); }

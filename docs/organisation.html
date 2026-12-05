@@ -96,7 +96,7 @@ async function renderRegister() {
 }
 
 const D = {};
-const st = { filter: '', page: 1 };
+const st = { filter: '', page: 1, sort: 'start', down: false };
 
 function drawChart() {
   const el = document.getElementById('orgChart');
@@ -119,22 +119,38 @@ function drawChart() {
   el.querySelectorAll('circle').forEach(c => c.setAttribute('r', hi - lo > 60 ? 2 : 3));
 }
 
+/* Columns of the list of members; a click on the head sorts by the column, a second one reverses the order. */
+const COLUMNS = [['name', 'col.name'], ['gender', 'col.gender'], ['start', 'col.from'], ['end', 'col.to']];
+function sortMembers(rows) {
+  const { compare } = new Intl.Collator(ES.lang), gender = (m) => m.gender && ES.t(ES.isWoman(m.gender) ? 'common.women' : 'common.men');
+  const value = { name: m => m.name, gender, start: m => ES.year(m.start), end: m => ES.year(m.end) }[st.sort];
+  const order = /^(start|end)$/.test(st.sort) ? (a, b) => a - b : compare;
+  /* rows without a value always stand at the end; equal rows by name, then by year */
+  return rows.map(m => [value(m), m]).sort(([a, m], [b, n]) =>
+    (!a - !b) || (a && b ? order(a, b) * (st.down ? -1 : 1) : 0) || compare(m.name, n.name) || (m.start || 0) - (n.start || 0)).map(([, m]) => m);
+}
+
 function renderMembers() {
   const box = document.getElementById('members');
   if (!box) return;
   const f = st.filter.toLowerCase();
-  const all = (D.members || []).filter(m => !f || m.name.toLowerCase().includes(f));
+  const all = sortMembers((D.members || []).filter(m => !f || m.name.toLowerCase().includes(f)));
   const pages = Math.max(1, Math.ceil(all.length / PAGE));
   st.page = Math.min(st.page, pages);
   const rows = all.slice((st.page - 1) * PAGE, st.page * PAGE);
   box.innerHTML = rows.length ? `<div class="table-wrap"><table class="data"><thead><tr>
-      <th>${ES.t('col.name')}</th><th>${ES.t('col.gender')}</th><th>${ES.t('col.from')}</th><th>${ES.t('col.to')}</th></tr></thead><tbody>
+      ${COLUMNS.map(([k, label]) => `<th aria-sort="${st.sort !== k ? 'none' : st.down ? 'descending' : 'ascending'}"><button type="button" class="sort" data-sort="${k}">${ES.t(label)}</button></th>`).join('')}</tr></thead><tbody>
       ${rows.map(m => `<tr><td>${ES.personLink(m.person, m.name)}</td><td>${ES.genderPill(m.gender)}</td><td class="num">${ES.year(m.start)}</td><td class="num">${ES.year(m.end)}</td></tr>`).join('')}
     </tbody></table></div>
     <div class="pager"><span>${ES.t('common.results', { n: ES.fmt(all.length) })} · ${ES.t('common.page', { p: st.page, n: pages })}</span>
       <span class="btn-row"><button class="btn btn-sm" id="mprev" ${st.page <= 1 ? 'disabled' : ''}>${ES.t('common.prev')}</button>
       <button class="btn btn-sm" id="mnext" ${st.page >= pages ? 'disabled' : ''}>${ES.t('common.next')}</button></span></div>`
     : `<div class="status">${ES.t('common.noresults')}</div>`;
+  box.querySelectorAll('.sort').forEach(b => b.onclick = () => {
+    st.down = st.sort === b.dataset.sort && !st.down; st.sort = b.dataset.sort; st.page = 1;
+    renderMembers();
+    box.querySelector(`[data-sort="${st.sort}"]`).focus();
+  });
   const pv = box.querySelector('#mprev'), nx = box.querySelector('#mnext');
   if (pv) pv.onclick = () => { st.page--; renderMembers(); };
   if (nx) nx.onclick = () => { st.page++; renderMembers(); };
