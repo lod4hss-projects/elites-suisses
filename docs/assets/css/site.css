@@ -319,6 +319,7 @@ table.data a:hover { text-decoration: underline; }
 .pill.w { background: #fbeef7; border-color: #e8b6da; color: var(--rose-strong); }
 .pill.m { background: #eaf1f7; border-color: #b9cbdc; color: var(--navy-2); }
 .pill.wd { background: #eef8f8; border-color: #9fd6d7; color: #1f7c7e; }
+.data .source { color: var(--muted); font-size: .72rem; }
 .status { padding: 2rem; text-align: center; color: var(--muted); }
 .status.error { color: var(--red); }
 .spinner { display: inline-block; width: 18px; height: 18px; border: 2px solid var(--sky); border-top-color: var(--navy); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -3px; margin-right: .5rem; }

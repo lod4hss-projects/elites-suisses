@@ -119,6 +119,23 @@ ES.sameName = (name, label, any = false) => {
   const given = ES.words(nameParts(name)[1]).slice(0, any ? undefined : 1), w = ES.words(label);
   return ES.sameFamilyName(name, [label]) && (!given.length || given.some(g => w.some(x => ES.similar(g, x) || (Math.min(g.length, x.length) > 2 && (x.startsWith(g) || g.startsWith(x))))));
 };
+/* The same school: "Universität Bern" is "Université de Berne" and "University of Bern"; labels holds its names in several languages.
+   Words that tell two schools of one town apart must occur in both names. */
+const SCHOOL = { universite: 'univ', universitat: 'univ', university: 'univ', universita: 'univ', ecole: 'school', hochschule: 'school', haute: 'school', scuola: 'school',
+  eidgenossische: 'federal', federale: 'federal', technische: 'tech', technischen: 'tech', technology: 'tech', technical: 'tech', technique: 'tech', technologie: 'tech', polytechnique: 'tech', polytechnic: 'tech',
+  institute: 'institut', freie: 'free', libre: 'free', padagogische: 'teachers', pedagogique: 'teachers', catholique: 'catholic', katholische: 'catholic', hopital: 'hospital', hospitalier: 'hospital', spital: 'hospital',
+  universitatsspital: 'hospital', musik: 'music', musique: 'music', brisgau: 'breisgau' };
+const APART = /^(school|institut|tech|free|teachers|catholic|pontifical|hospital|music|applied|state|normal[ea]?|business|law|gymnasium|college|breisgau|brisgovia|[ivx]+|\d+)$/;
+const schoolWords = (s) => new Set(String(s || '').replace(/\([^)]*\)/g, ' ').toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[̀-ͯ]/g, '')
+  .split(/[^a-z0-9]+/).filter(w => w && !PARTICLES.has(w) && !/^(d|l|a|in|im|am|en|degli|studi)$/.test(w)).map(w => SCHOOL[w] || w));
+ES.sameSchool = (name, labels) => {
+  const own = [...schoolWords(name)];
+  if (!own.some(w => !Object.values(SCHOOL).includes(w))) return false;
+  return labels.some(l => {
+    const w = schoolWords(l);
+    return own.every(x => w.has(x)) && [...w].every(x => !APART.test(x) || own.includes(x));
+  });
+};
 ES.debounce = (fn, ms = 300) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 
 ES.loading = (el) => { el.innerHTML = `<div class="status"><span class="spinner"></span>${ES.t('common.loading')}</div>`; };

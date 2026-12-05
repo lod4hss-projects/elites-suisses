@@ -1,6 +1,6 @@
 /* Panels of the person page that are filled by federated queries (IdRef/Sudoc, DNB, LINDAS, Wikidata).
 
-   ES.live(id, { idref, wikidata, parliament, onWikidata }) returns { html, mount }: html is the markup of the
+   ES.live(id, { idref, wikidata, parliament, onWikidata, onSchools }) returns { html, mount }: html is the markup of the
    (still hidden) panels, mount() fills them. The queries of one source run one after the other,
    so that a profile never sends more than one request per source at a time. */
 window.ES = window.ES || {};
@@ -128,6 +128,53 @@ SELECT DISTINCT ?relation ?other ?label ?language ?year ?person ?name WHERE {
   FILTER(!BOUND(?language) || ?language IN (${LANGUAGES}))
   OPTIONAL { ?person owl:sameAs ?other ; a crm:E21 ; sdh-short:P9 ?name }
 }`;
+  /* Schools and universities: one row for each name of a school and each degree, subject and year. */
+  const schools = () => `PREFIX p: <http://www.wikidata.org/prop/>
+PREFIX ps: <http://www.wikidata.org/prop/statement/>
+PREFIX pq: <http://www.wikidata.org/prop/qualifier/>
+PREFIX pqv: <http://www.wikidata.org/prop/qualifier/value/>
+PREFIX wikibase: <http://wikiba.se/ontology#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+# Schools and universities (P69) with degree, subject and years, from Wikidata through QLever
+SELECT DISTINCT ?study ?value ?field ?text ?language WHERE {
+  ${P} owl:sameAs ?item .
+  FILTER(CONTAINS(STR(?item), "wikidata.org"))
+  SERVICE <https://qlever.dev/api/wikidata> {
+    {
+      { ?item p:P69 ?study . ?study ps:P69 ?value . BIND("name" AS ?field) }
+      UNION { ?item p:P69 ?study . ?study pq:P512 ?value . BIND("degree" AS ?field) }
+      UNION { ?item p:P69 ?study . ?study pq:P812 ?value . BIND("discipline" AS ?field) }
+      ?value rdfs:label ?text
+    }
+    UNION { ?item p:P69 ?study . ?study ps:P69 ?value . ?value skos:altLabel ?text . BIND("alias" AS ?field) }
+    UNION { ?item p:P69 ?study . ?study wikibase:rank ?rank . BIND(STR(?rank) AS ?text) BIND("rank" AS ?field) }
+    UNION { ?item p:P69 ?study . ?study pqv:P580 ?time . ?time wikibase:timeValue ?date ; wikibase:timePrecision ?precision . FILTER(?precision >= 9) BIND(STR(YEAR(?date)) AS ?text) BIND("from" AS ?field) }
+    UNION { ?item p:P69 ?study . ?study pqv:P582 ?time . ?time wikibase:timeValue ?date ; wikibase:timePrecision ?precision . FILTER(?precision >= 9) BIND(STR(YEAR(?date)) AS ?text) BIND("to" AS ?field) }
+    UNION { ?item p:P69 ?study . ?study pqv:P585 ?time . ?time wikibase:timeValue ?date ; wikibase:timePrecision ?precision . FILTER(?precision >= 9) BIND(STR(YEAR(?date)) AS ?text) BIND("to" AS ?field) }
+    BIND(LANG(?text) AS ?language)
+  }
+  FILTER(!BOUND(?language) || ?language IN ("", ${LANGUAGES}))
+}`;
+  const studies = (rows) => {
+    const all = new Map();
+    rows.filter(r => r.study).forEach(r => {
+      const s = all.get(r.study) || { names: [], best: {} };
+      all.set(r.study, s);
+      if (/^(name|alias)$/.test(r.field)) { s.names.push(r.text); s.school = r.value; }
+      if (!s.best[r.field] || rank(r.language) < rank(s.best[r.field].language)) s.best[r.field] = r;
+    });
+    const list = [...all.values()].filter(s => s.school && !/DeprecatedRank$/.test((s.best.rank || {}).text)).map(s => {
+      const text = (k) => (s.best[k] || {}).text || '', from = text('from'), to = text('to');
+      return { school: s.school, names: s.names, label: text('name') || s.school.split('/').pop(), degree: text('degree'), discipline: text('discipline'), from, to,
+        year: from === to ? from : from && to ? `${from}–${to}` : from ? `${from}–` : to };
+    });
+    /* a school without any details only if there is no other entry for it */
+    const bare = (s) => !s.year && !s.degree && !s.discipline, seen = new Set();
+    return list.filter(s => !(bare(s) && list.some(x => x.school === s.school && !bare(x))))
+      .filter(s => { const k = [s.school, s.year, s.degree, s.discipline].join('|'); return !seen.has(k) && seen.add(k); })
+      .sort((a, b) => (a.from || a.to || '9999').localeCompare(b.from || b.to || '9999') || a.label.localeCompare(b.label, ES.lang));
+  };
   /* Articles, obituaries, encyclopaedia entries: one row for each title, kind, journal and date. */
   const articles = () => `PREFIX wdt: <http://www.wikidata.org/prop/direct/>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
@@ -262,6 +309,7 @@ SELECT DISTINCT ?doc ?field ?text ?language ?type WHERE {
       const all = PANELS.flatMap(p => p.tabs.map(t => [p, t]));
       /* Everything except IdRef is found through the Wikidata item, so it waits for the check of the item. */
       const checked = has.wikidata ? ask(wikidata()).then(r => has.onWikidata(facts(r))).catch(e => { console.error(e); return true; }) : Promise.resolve(true);
+      checked.then(ok => ok && has.wikidata && ask(schools()).then(r => has.onSchools(studies(r), schools()))).catch(console.error);
       if (started) {   /* after a change of language: LINDAS and Wikidata have texts per language */
         checked.then(ok => ok && all.filter(([, t]) => typeof t.query === 'function').forEach(([p, t]) => load(p, t)));
         return;
