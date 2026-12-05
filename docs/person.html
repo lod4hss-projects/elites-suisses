@@ -85,11 +85,6 @@ ORDER BY ?year`,
 const D = {};
 let live = null;   /* panels from other sources, see assets/js/live.js */
 
-/* Links to LINDAS are not in the triplestore; see scripts/link_lindas.py. */
-const lindasId = () => d3.csv('data/lindas_links.csv')
-  .then(rows => (rows.find(r => r.person === ID) || {}).lindas)
-  .catch(() => null);
-
 /* Portraits from Wikimedia Commons, cached in the repository with artist and licence; see scripts/portraits.py.
    Shown only once the check of the Wikidata item has passed, so that no picture of another person appears. */
 const cached = () => d3.json(`data/portraits/meta/${ID.slice(-2)}.json`).then(m => m[ID] || {}).catch(() => ({}));
@@ -227,10 +222,9 @@ function render() {
   const none = `<p class="empty">${ES.t('person.none')}</p>`;
   const uri = ES.NS + ID, unil = ES.unilUrl(uri);
   const links = ES.authorities(b.sameAs);
-  if (D.lindas) links.push(ES.authority('https://politics.ld.admin.ch/person/' + D.lindas));
 
   live ||= ES.live(ID, { idref: links.some(l => l.key === 'idref'), wikidata: links.some(l => l.key === 'wikidata'),
-    parliament: (D.mandates || []).some(m => /g(79|81)$/.test(m.org)),
+    lindas: links.some(l => l.key === 'lindas'),
     onWikidata: (w) => { D.wiki = w; w.ok = plausible(w, b); showWikidata(); return w.ok; },
     onSchools: (schools, query) => { D.schools = schools; showSchools(query); } });
 
@@ -281,9 +275,8 @@ ES.init(async () => {
   ES.loading(c);
   try {
     const keys = Object.keys(Q);
-    const [lindas, portraits, ...res] = await Promise.all([lindasId(), cached(), ...keys.map(k => ES.sparql(Q[k]))]);
+    const [portraits, ...res] = await Promise.all([cached(), ...keys.map(k => ES.sparql(Q[k]))]);
     keys.forEach((k, i) => D[k] = res[i]);
-    D.lindas = lindas;
     D.cached = portraits;
     render();
   } catch (e) { ES.fail(c, e); }

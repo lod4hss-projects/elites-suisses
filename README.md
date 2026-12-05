@@ -31,9 +31,9 @@ cd docs && python -m http.server 9999
 
 ## Links to LINDAS
 
-Person pages link to [LINDAS](https://lindas.admin.ch) (`https://politics.ld.admin.ch/person/<id>`)
-where the person is known there. The links are kept in `docs/data/lindas_links.csv`, not in the
-triplestore. `python3 scripts/link_lindas.py` rebuilds the file; the script describes the method.
+Since December 2026 the graph links members of parliament to [LINDAS](https://lindas.admin.ch) with
+`owl:sameAs <https://politics.ld.admin.ch/person/<id>>` (3,512 persons). The person page shows this link and
+asks LINDAS for the declared interests with it, in one federated query.
 
 ## Queries to other sources
 
