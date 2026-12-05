@@ -337,6 +337,7 @@ table.data a:hover { text-decoration: underline; }
 .purpose { margin-top: .8rem; font-size: .9rem; }
 .purpose summary { cursor: pointer; font-weight: 600; color: var(--navy-3); }
 .facts .source { color: var(--muted); font-size: .72rem; }
+.facts small.source a { color: inherit; }
 .live { scroll-margin-top: 90px; }
 .live-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: .4rem 1rem; margin-bottom: .8rem; }
 .live-head h2 { margin: 0; }
