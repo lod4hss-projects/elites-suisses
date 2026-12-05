@@ -334,6 +334,9 @@ table.data a:hover { text-decoration: underline; }
 .facts li span:last-child { text-align: right; }
 .panel { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 1.3rem; box-shadow: var(--shadow); margin-bottom: 20px; }
 .panel h2 { font-size: 1.25rem; margin-bottom: .8rem; }
+.portrait { margin: 0 0 1rem; }
+.portrait img { display: block; max-width: 100%; max-height: 300px; border-radius: 12px; }
+.portrait figcaption { font-size: .72rem; color: var(--muted); margin-top: .4rem; overflow-wrap: anywhere; }
 .purpose { margin-top: .8rem; font-size: .9rem; }
 .purpose summary { cursor: pointer; font-weight: 600; color: var(--navy-3); }
 .facts .source { color: var(--muted); font-size: .72rem; }

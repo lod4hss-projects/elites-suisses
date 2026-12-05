@@ -47,3 +47,12 @@ is asked through its public mirror QLever, because the Wikidata Query Service re
 `docs/data/zefix_links.csv` links organisations to the company in the commercial register (Zefix, on
 LINDAS) that carries on the name today. It was compiled by hand, because a comparison of names leads
 to unrelated companies. `python3 scripts/check_zefix.py` checks the file and prints all pairs.
+
+## Portraits
+
+`docs/data/portraits/` holds thumbnails (250 px) of the portraits in Wikidata (P18), with artist and licence from Wikimedia
+Commons. They are cached instead of loaded on every visit, so that the site does not send thousands of requests to Commons.
+Only images with a free licence are kept. `python3 scripts/portraits.py` refreshes the cache slowly, one image every ten
+seconds; it leaves out persons whose Wikidata item is probably another person. The person page shows a portrait only after
+its live check of the Wikidata item has passed.
+
