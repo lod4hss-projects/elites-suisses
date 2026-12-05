@@ -33,7 +33,8 @@ cd docs && python -m http.server 9999
 
 Since December 2026 the graph links members of parliament to [LINDAS](https://lindas.admin.ch) with
 `owl:sameAs <https://politics.ld.admin.ch/person/<id>>` (3,512 persons). The person page shows this link and
-asks LINDAS for the declared interests with it, in one federated query.
+asks LINDAS for the declared interests with it, in one federated query. For members of parliament without this
+link the page takes their number from Wikidata (P1307) instead, which reaches five more members of the register.
 
 ## Queries to other sources
 

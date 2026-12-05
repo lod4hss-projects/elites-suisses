@@ -224,7 +224,7 @@ function render() {
   const links = ES.authorities(b.sameAs);
 
   live ||= ES.live(ID, { idref: links.some(l => l.key === 'idref'), wikidata: links.some(l => l.key === 'wikidata'),
-    lindas: links.some(l => l.key === 'lindas'),
+    lindas: links.some(l => l.key === 'lindas'), parliament: (D.mandates || []).some(m => /g(79|81)$/.test(m.org)),
     onWikidata: (w) => { D.wiki = w; w.ok = plausible(w, b); showWikidata(); return w.ok; },
     onSchools: (schools, query) => { D.schools = schools; showSchools(query); } });
 
