@@ -41,3 +41,9 @@ The person page asks IdRef/Sudoc, the German National Library (DNB) and Wikidata
 queries of our endpoint (`docs/assets/js/live.js`). IdRef cuts off large answers without an error,
 so a query must be restricted to one person or one organisation. Wikidata
 is asked through its public mirror QLever, because the Wikidata Query Service refuses our endpoint.
+
+## Links to the commercial register
+
+`docs/data/zefix_links.csv` links organisations to the company in the commercial register (Zefix, on
+LINDAS) that carries on the name today. It was compiled by hand, because a comparison of names leads
+to unrelated companies. `python3 scripts/check_zefix.py` checks the file and prints all pairs.

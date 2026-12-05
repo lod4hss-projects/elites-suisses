@@ -1,0 +1,381 @@
+organisation,label,zefix,relation
+g572,Bachem,400957,same
+g583,Bâloise,374614,successor
+g586,Bank Bär,948897,same
+g589,Bank Sarasin,159948,same
+g593,BB Biotech,326726,same
+g595,BCGE,328925,same
+g596,BCV,13760,same
+g597,Bell,455251,same
+g602,BLS,835365,successor
+g604,Bobst,626201,same
+g612,Bucher,26926,same
+g616,Cementia,32824,same
+g617,CFF,462042,same
+g625,CKW,32941,same
+g626,Clariant,356887,same
+g628,Coop Group Cooperative,38909,same
+g635,Dätwyler,41541,same
+g649,Ems,52214,same
+g650,EOS,670876,same
+g658,Fenaco,328631,same
+g660,FM Brusio,101420,successor
+g664,FMB Energie SA (BKW Energie),1011599,same
+g665,Forbo,268660,same
+g667,Galenica,1294394,successor
+g669,Geberit,456402,same
+g673,Georg Fischer,59444,same
+g676,Givaudan,294502,same
+g678,Globus,111440,same
+g688,Helvetia,374614,same
+g689,Hero,79904,same
+g690,Hesta,80311,same
+g691,Highlight communications,80678,same
+g693,Holderbank-Holcim,82135,same
+g708,Intershop,91186,same
+g712,Berner Kantonalbank (KBBE),259770,same
+g713,Kudelski,311232,same
+g714,Kühne&Nagel,102266,same
+g717,La Poste,418100,same
+g719,Landis&Gyr,1027068,successor
+g722,Lindt&Sprüngli,108057,same
+g723,Logitech,108994,same
+g724,Lombard-Odier,510221,same
+g725,Longines,62134,same
+g726,Lonza,464709,same
+g730,Manor,112403,same
+g731,Metallwaren Zug,117838,same
+g736,MF Bühler,299435,same
+g740,Migros,119283,same
+g741,Mikron,119335,same
+g742,Mobiliar,166159,same
+g745,Mövenpick,121129,same
+g747,Nestlé,126288,same
+g748,NOK,127781,same
+g750,Novartis,372098,same
+g752,Oerlikon-Bührle-Unaxis,129514,same
+g753,Caisse nationale suisse,936661,same
+g755,Orell Füssli,458579,same
+g760,Pargesa,1431003,successor
+g767,Phonak-Sonova,136129,same
+g768,Private Equity,395707,same
+g778,Rentenanstalt-SwissLife,685612,same
+g779,RhB,152685,same
+g780,Richemont,37488,same
+g781,Rieter,153462,same
+g783,Roche,154673,same
+g796,Schindler,162526,same
+g800,Scintilla,166787,same
+g802,Securitas,167148,same
+g810,SGA,454834,same
+g811,SGS,301383,same
+g814,SIG,1364640,successor
+g815,Sika,177463,same
+g830,SSR,342806,same
+g835,Straumann,420008,same
+g838,Sulzer,318227,same
+g840,Swatch Group,432483,same
+g842,Swisscom,434694,same
+g843,Swisslog,1223306,same
+g844,Swiss-Re,1009345,same
+g846,TA-Media,319406,same
+g847,Tecan,320265,same
+g853,UBS,1184151,same
+g861,Merkur-Valora,379257,same
+g867,Vontobel,203972,same
+g872,ZKB,223421,same
+g874,Zürcher Ziegeleien-Conzzeta,427993,same
+g926,Danzas,319515,same
+g1790,Banque cantonale du Tessin (Banca Stato),217647,same
+g1799,Pictet & Cie,506873,same
+g1800,Camille Bloch,21750,same
+g1943,Zurich Assurances,518982,same
+g1949,BCSG,246313,same
+g1950,Banque cantonale des Grisons,236217,same
+g1951,Banque cantonale de Zoug,213776,same
+g1953,Banque cantonale de Thurgovie,246913,same
+g1954,Banque cantonale d'Obwald,242463,same
+g1955,LUKB,219753,same
+g1956,Aargauische Bank,216660,same
+g1959,Banque cantonale de Schwytz,395664,same
+g1961,Banque cantonale de Glaris,235643,same
+g1962,Banque cantonale de Bâle-Campagne,218163,same
+g1963,Banque cantonale de Schaffhouse,161314,same
+g1964,Banque cantonale de Nidwald,242275,same
+g2072,Endress+Hauser,631021,same
+g2104,Raiffeisen Group,406408,same
+g2105,AFG Arbonia Forster,2184,same
+g2106,Alpiq,1432258,same
+g2107,Implenia,807949,same
+g2108,AMAG Automobil- & Motoren AG,1322703,same
+g2110,Aryzta AG,905160,same
+g2111,Axpo Holding AG,608384,same
+g2112,Barry Callebaut AG,395200,same
+g2113,Davidoff-Oettinger,129616,same
+g2114,DKSH,429392,same
+g2115,EFG International,802556,same
+g2116,Emil Frey,62948,same
+g2117,Emmi,402421,same
+g2118,Firmenich,59251,same
+g2119,Franke Group,62213,same
+g2120,Glencore,341238,same
+g2121,Kaba,356500,same
+g2122,Liebherr,107561,same
+g2123,Mercuria Energy Trading,760991,same
+g2126,Repower,101420,same
+g2127,Ringier,1412378,same
+g2128,Rolex,122015,same
+g2129,Ruag,1412385,successor
+g2130,SICPA,379232,same
+g2131,Syngenta,471356,same
+g2133,Union Bancaire Privée (UBP),425599,same
+g2134,Vaudoise Assurances,226012,same
+g2135,Vetropack,201512,same
+g2236,Unigestion,424287,same
+g2247,Bucherer,677503,same
+g2254,NZZ,2569,same
+g2263,AET,226546,same
+g3068,Helsana,500229,same
+g3069,SIX,694432,same
+g3070,Dufry,723492,same
+g3071,CSS,747329,same
+g3072,Gategroup,903173,same
+g3073,Stadler Rail,133615,same
+g3074,Stäubli,183798,same
+g3075,LafargeHolcim,82135,same
+g3076,Maus Frères,114880,same
+g3077,Artemis Group,338343,same
+g3078,Valiant,405151,same
+g3079,SFS,320475,same
+g3080,Swissport,395629,same
+g3082,Autoneum,1001845,same
+g3083,Groupe Mutuel,1352030,same
+g3084,Ferring Pharmaceuticals,889102,same
+g3085,Basler Kantonalbank (BKB),218288,same
+g3107,ALL REAL HOLDING AG,462500,same
+g3108,BANK COOP AG,355770,same
+g3109,BANQUE CANTONALE DU VALAIS-WALLISER KANTONALBANK,217835,same
+g3111,BELIMOHOLDINGAG,427674,same
+g3112,Flughafen Zurich Ag,340368,same
+g3113,Gam Holding,377091,same
+g3114,Huber und Suhner Ag,357264,same
+g3115,Meyer Burger Technology Ltd,500571,same
+g3116,Mobimo Holding Ag,502318,same
+g3117,Orascom Development Ag,896617,same
+g3118,Partners Group Holding,392539,same
+g3119,Romande énergie,37536,same
+g3120,Schmolz + Bickenbach Ag,404249,same
+g3121,Schweiter Technologies Ag,428962,same
+g3122,Swiss Prime Site Ag,457273,same
+g3123,VZ Holding Ag,307490,same
+g3124,Ypsomed Holding Ag,732441,same
+g3126,Generali (Switzerland) Holding,3849,same
+g3127,Phoenix Mecano-Gruppe,136114,same
+g3128,Schweiter Technologies Gruppe,428962,same
+g3130,Bank Linth (Bank Linthgebiet-Sarganserland),333999,same
+g3132,Edipresse SA,104297,same
+g3133,Harwanne Compagnie de participations industrielles et financières S.A,77583,same
+g3137,PSP Swiss Property AG,468362,same
+g3154,Patek Philippe,133271,same
+g3160,Vacheron & Constantin,199404,same
+g3161,Chopard,34593,same
+g3165,Raymond Weil,206580,same
+g3169,Piaget,136251,same
+g3212,Le Temps,417110,same
+g3238,Banque cantonale neuchâteloise (BCN),217832,same
+g3239,Banque cantonale d'Uri,214675,same
+g3349,BCJU,13759,same
+g3544,ABB,460530,same
+g3578,Adecco,382489,same
+g3594,Ascom,9541,same
+g3598,ATEL,1432258,successor
+g3610,Conseil d'administration de Fenaco,328631,same
+g3612,Conseil d'administration de Galenica,1294394,successor
+g3617,Conseil d'administration de Bank Linth (Bank Linthgebiet-Sarganserland),333999,same
+g3622,Conseil d'administration de Landis&Gyr,1027068,successor
+g3627,Conseil d'administration de Securitas,167148,same
+g3629,Conseil d'administration de Kudelski,311232,same
+g3637,Conseil d'administration de UBS,1184151,same
+g3639,Conseil d'administration de Zürcher Ziegeleien-Conzzeta,427993,same
+g3640,Conseil d'administration de Unigestion,424287,same
+g3642,Conseil d'administration de Axpo Holding AG,608384,same
+g3647,Conseil d'administration de Basler Kantonalbank (BKB),218288,same
+g3648,Conseil d'administration de ALL REAL HOLDING AG,462500,same
+g3650,Conseil d'administration de FMB Energie SA (BKW Energie),1011599,same
+g3652,Conseil d'administration de Valiant,405151,same
+g3654,Conseil d'administration de Groupe Mutuel,1352030,same
+g3655,Conseil d'administration de Pictet & Cie,506873,same
+g3658,Conseil d'administration de Swissport,395629,same
+g3662,Conseil d'administration de Bobst,626201,same
+g3666,Conseil d'administration de Sulzer,318227,same
+g3668,Conseil d'administration de NZZ,2569,same
+g3674,Conseil d'administration de Maus Frères,114880,same
+g3679,Conseil d'administration de Vacheron & Constantin,199404,same
+g3680,Conseil d'administration de Barry Callebaut AG,395200,same
+g3681,Conseil d'administration de CKW,32941,same
+g3683,Conseil d'administration de Banque cantonale des Grisons,236217,same
+g3687,Conseil d'administration de Banque cantonale de Nidwald,242275,same
+g3689,Conseil d'administration de Banque cantonale de Bâle-Campagne,218163,same
+g3691,Conseil d'administration de Dätwyler,41541,same
+g3693,Conseil d'administration de Syngenta,471356,same
+g3694,Conseil d'administration de VZ Holding Ag,307490,same
+g3698,Conseil d'administration de Georg Fischer,59444,same
+g3699,Conseil d'administration de Logitech,108994,same
+g3701,Conseil d'administration de Forbo,268660,same
+g3702,Conseil d'administration de SIX,694432,same
+g3705,Conseil d'administration de Kaba,356500,same
+g3707,Conseil d'administration de Phoenix Mecano-Gruppe,136114,same
+g3709,Conseil d'administration de BCSG,246313,same
+g3710,Conseil d'administration de Bachem,400957,same
+g3712,Conseil d'administration de Alpiq,1432258,same
+g3714,Conseil d'administration de Schindler,162526,same
+g3717,Conseil d'administration de BELIMOHOLDINGAG,427674,same
+g3718,Conseil d'administration de Pargesa,1431003,successor
+g3722,Conseil d'administration de Vetropack,201512,same
+g3723,Conseil d'administration de Autoneum,1001845,same
+g3724,Conseil d'administration de Repower,101420,same
+g3729,Conseil d'administration de Huber und Suhner Ag,357264,same
+g3731,Conseil d'administration de SSR,342806,same
+g3732,Conseil d'administration de Artemis Group,338343,same
+g3735,Conseil d'administration de Banque cantonale de Schaffhouse,161314,same
+g3736,Conseil d'administration de AET,226546,same
+g3740,Conseil d'administration de Mobimo Holding Ag,502318,same
+g3741,Conseil d'administration de Lindt&Sprüngli,108057,same
+g3742,Conseil d'administration de Cementia,32824,same
+g3745,Conseil d'administration de Hero,79904,same
+g3746,Conseil d'administration de Swisscom,434694,same
+g3748,Conseil d'administration de EOS,670876,same
+g3752,Conseil d'administration de Gam Holding,377091,same
+g3759,Conseil d'administration de PSP Swiss Property AG,468362,same
+g3760,Conseil d'administration de Mobiliar,166159,same
+g3762,Conseil d'administration de Orell Füssli,458579,same
+g3764,Conseil d'administration de Zurich Assurances,518982,same
+g3766,Conseil d'administration de Rieter,153462,same
+g3769,Conseil d'administration de Adecco,382489,same
+g3773,Conseil d'administration de Stadler Rail,133615,same
+g3775,Conseil d'administration de Partners Group Holding,392539,same
+g3776,Conseil d'administration de TA-Media,319406,same
+g3777,Conseil d'administration de Mercuria Energy Trading,760991,same
+g3780,Conseil d'administration de Globus,111440,same
+g3781,Conseil d'administration de Generali (Switzerland) Holding,3849,same
+g3785,Conseil d'administration de BCJU,13759,same
+g3788,Conseil d'administration de Richemont,37488,same
+g3791,Conseil d'administration de Patek Philippe,133271,same
+g3792,Conseil d'administration de Banque cantonale neuchâteloise (BCN),217832,same
+g3793,Conseil d'administration de ZKB,223421,same
+g3795,Conseil d'administration de SICPA,379232,same
+g3796,Conseil d'administration de Davidoff-Oettinger,129616,same
+g3800,Conseil d'administration de Banque cantonale du Tessin (Banca Stato),217647,same
+g3802,Conseil d'administration de BANK COOP AG,355770,same
+g3803,Conseil d'administration de Sika,177463,same
+g3814,Conseil d'administration de Aargauische Bank,216660,same
+g3817,Conseil d'administration de CSS,747329,same
+g3822,Conseil d'administration de AFG Arbonia Forster,2184,same
+g3824,Conseil d'administration de Nestlé,126288,same
+g3826,Conseil d'administration de Kühne&Nagel,102266,same
+g3829,Conseil d'administration de Coop Group Cooperative,38909,same
+g3830,Conseil d'administration de Metallwaren Zug,117838,same
+g3831,Conseil d'administration de Novartis,372098,same
+g3835,Conseil d'administration de Ascom,9541,same
+g3836,Conseil d'administration de Flughafen Zurich Ag,340368,same
+g3838,Conseil d'administration de Swatch Group,432483,same
+g3840,Conseil d'administration de SFS,320475,same
+g3841,Conseil d'administration de Banque cantonale d'Uri,214675,same
+g3843,Conseil d'administration de Ferring Pharmaceuticals,889102,same
+g3845,Conseil d'administration de Givaudan,294502,same
+g3846,Conseil d'administration de Schweiter Technologies Ag,428962,same
+g3852,Conseil d'administration de Vontobel,203972,same
+g3854,Conseil d'administration de Bâloise,374614,successor
+g3855,Conseil d'administration de BANQUE CANTONALE DU VALAIS-WALLISER KANTONALBANK,217835,same
+g3857,Conseil d'administration de DKSH,429392,same
+g3859,Conseil d'administration de Banque cantonale de Zoug,213776,same
+g3863,Conseil d'administration de Banque cantonale de Glaris,235643,same
+g3865,Conseil d'administration de Swiss-Re,1009345,same
+g3867,Conseil d'administration de MF Bühler,299435,same
+g3873,Conseil d'administration de Caisse nationale suisse,936661,same
+g3874,Conseil d'administration de Merkur-Valora,379257,same
+g3876,Conseil d'administration de Swiss Prime Site Ag,457273,same
+g3879,Conseil d'administration de Glencore,341238,same
+g3880,Conseil d'administration de Bucherer,677503,same
+g3881,Conseil d'administration de BLS,835365,successor
+g3882,Conseil d'administration de Holderbank-Holcim,82135,same
+g3884,Conseil d'administration de Camille Bloch,21750,same
+g3886,Conseil d'administration de Romande énergie,37536,same
+g3889,Conseil d'administration de Endress+Hauser,631021,same
+g3893,Conseil d'administration de Highlight communications,80678,same
+g3895,Conseil d'administration de Danzas,319515,same
+g3896,Conseil d'administration de Manor,112403,same
+g3899,Conseil d'administration de Oerlikon-Bührle-Unaxis,129514,same
+g3900,Conseil d'administration de Union Bancaire Privée (UBP),425599,same
+g3905,Conseil d'administration de AMAG Automobil- & Motoren AG,1322703,same
+g3910,Conseil d'administration de Raiffeisen Group,406408,same
+g3911,Conseil d'administration de Edipresse SA,104297,same
+g3913,Conseil d'administration de Banque cantonale d'Obwald,242463,same
+g3914,Conseil d'administration de Aryzta AG,905160,same
+g3916,Conseil d'administration de SIG,1364640,successor
+g3921,Conseil d'administration de Hesta,80311,same
+g3922,Conseil d'administration de Ems,52214,same
+g3926,Conseil d'administration de Geberit,456402,same
+g3927,Conseil d'administration de Vaudoise Assurances,226012,same
+g3929,Conseil d'administration de FM Brusio,101420,successor
+g3930,Conseil d'administration de Private Equity,395707,same
+g3931,Conseil d'administration de Chopard,34593,same
+g3932,Conseil d'administration de Bell,455251,same
+g3933,Conseil d'administration de BB Biotech,326726,same
+g3935,Conseil d'administration de EFG International,802556,same
+g3936,Conseil d'administration de Straumann,420008,same
+g3938,Conseil d'administration de BCGE,328925,same
+g3939,Conseil d'administration de Le Temps,417110,same
+g3940,Conseil d'administration de Orascom Development Ag,896617,same
+g3942,Conseil d'administration de Firmenich,59251,same
+g3943,Conseil d'administration de Bank Bär,948897,same
+g3946,Conseil d'administration de Schmolz + Bickenbach Ag,404249,same
+g3947,Conseil d'administration de Helsana,500229,same
+g3951,Conseil d'administration de Helvetia,374614,same
+g3952,Conseil d'administration de Banque cantonale de Thurgovie,246913,same
+g3955,Conseil d'administration de Schweiter Technologies Gruppe,428962,same
+g3957,Conseil d'administration de Piaget,136251,same
+g3963,Conseil d'administration de Rolex,122015,same
+g3966,Conseil d'administration de Bank Sarasin,159948,same
+g3970,Conseil d'administration de Phonak-Sonova,136129,same
+g3974,Conseil d'administration de Rentenanstalt-SwissLife,685612,same
+g3975,Conseil d'administration de Dufry,723492,same
+g3979,Conseil d'administration de ATEL,1432258,successor
+g3988,Conseil d'administration de Ruag,1412385,successor
+g3989,Conseil d'administration de Bucher,26926,same
+g3990,Conseil d'administration de Gategroup,903173,same
+g3993,Conseil d'administration de ABB,460530,same
+g3994,Conseil d'administration de BCV,13760,same
+g3997,Conseil d'administration de Mövenpick,121129,same
+g3999,Conseil d'administration de Franke Group,62213,same
+g4003,Conseil d'administration de LUKB,219753,same
+g4007,Conseil d'administration de Roche,154673,same
+g4009,Conseil d'administration de Ypsomed Holding Ag,732441,same
+g4010,Conseil d'administration de Meyer Burger Technology Ltd,500571,same
+g4015,Conseil d'administration de Stäubli,183798,same
+g4027,Conseil d'administration de SGA,454834,same
+g4029,Conseil d'administration de Scintilla,166787,same
+g4030,Conseil d'administration de Lonza,464709,same
+g4033,Conseil d'administration de Raymond Weil,206580,same
+g4037,Conseil d'administration de Lombard-Odier,510221,same
+g4041,Conseil d'administration de Mikron,119335,same
+g4045,Conseil d'administration de Clariant,356887,same
+g4047,Conseil d'administration de RhB,152685,same
+g4048,Conseil d'administration de La Poste,418100,same
+g4051,Conseil d'administration de Swisslog,1223306,same
+g4052,Conseil d'administration de Emmi,402421,same
+g4053,Conseil d'administration de Liebherr,107561,same
+g4054,Conseil d'administration de Banque cantonale de Schwytz,395664,same
+g4058,Conseil d'administration de Harwanne Compagnie de participations industrielles et financières S.A,77583,same
+g4060,Conseil d'administration de Longines,62134,same
+g4063,Conseil d'administration de Implenia,807949,same
+g4065,Conseil d'administration de Intershop,91186,same
+g4066,Conseil d'administration de Tecan,320265,same
+g4067,Conseil d'administration de NOK,127781,same
+g4068,Conseil d'administration de Berner Kantonalbank (KBBE),259770,same
+g4077,Conseil d'administration de SGS,301383,same
+g4078,Conseil d'administration de Ringier,1412378,same
+g4080,Conseil d'administration de LafargeHolcim,82135,same
+g4081,Conseil d'administration de Emil Frey,62948,same
+g4082,Conseil d'administration de Migros,119283,same
+g4083,Conseil d'administration de CFF,462042,same
