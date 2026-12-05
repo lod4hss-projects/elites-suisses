@@ -42,6 +42,10 @@ queries of our endpoint (`docs/assets/js/live.js`). IdRef cuts off large answers
 so a query must be restricted to one person or one organisation. Wikidata
 is asked through its public mirror QLever, because the Wikidata Query Service refuses our endpoint.
 
+`docs/federation.html` lists every federated query of the site, with a diagram of the endpoints, the query text
+and a live test. It takes the texts from `docs/assets/js/live.js` (person page) and `docs/assets/js/federated.js`
+(charts and organisation page), so a query changed there changes on the overview too.
+
 ## Links to the commercial register
 
 `docs/data/zefix_links.csv` links organisations to the company in the commercial register (Zefix, on

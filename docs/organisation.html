@@ -11,6 +11,7 @@
   <script src="assets/js/i18n.js"></script>
   <script src="assets/js/core.js"></script>
   <script src="assets/js/charts.js"></script>
+  <script src="assets/js/federated.js"></script>
 </head>
 <body data-section="organisations.html">
 <main id="main">
@@ -52,23 +53,7 @@ ORDER BY ?start ?name`,
 };
 
 /* Commercial register on LINDAS. The links were compiled by hand, see scripts/check_zefix.py. */
-const registerQuery = () => `PREFIX schema: <http://schema.org/>
-# Entry of the company in the commercial register (Zefix), from LINDAS
-SELECT ?legalName ?uid ?form ?street ?postcode ?place ?purpose WHERE {
-  SERVICE <https://ld.admin.ch/query> {
-    GRAPH <https://lindas.admin.ch/foj/zefix> {
-      <https://register.ld.admin.ch/zefix/company/${D.link.zefix}> schema:legalName ?legalName ;
-        schema:identifier ?id ; schema:additionalType ?type ; schema:address ?address .
-      ?id schema:name "CompanyUID" ; schema:value ?uid .
-      ?address schema:addressLocality ?place .
-      OPTIONAL { ?address schema:streetAddress ?street }
-      OPTIONAL { ?address schema:postalCode ?postcode }
-      OPTIONAL { <https://register.ld.admin.ch/zefix/company/${D.link.zefix}> schema:description ?purpose }
-    }
-    OPTIONAL { ?type schema:name ?form . FILTER(LANG(?form) = "${ES.lang === 'fr' ? 'fr' : 'de'}") }
-  }
-}
-LIMIT 1`;
+const registerQuery = () => ES.FED.register(D.link.zefix);
 async function renderRegister() {
   const el = document.getElementById('register');
   if (!el || !D.link) return;

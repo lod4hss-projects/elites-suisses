@@ -220,16 +220,23 @@ SELECT DISTINCT ?doc ?field ?text ?language ?type WHERE {
       .sort((a, b) => keep.indexOf(a.relation) - keep.indexOf(b.relation) || a.label.localeCompare(b.label, ES.lang));
   };
 
+  const Q = {
+    sudocBooks: sudoc('Books written by the person', '?doc aut:aut ?idRef ; a bibo:Book'),
+    sudocAbout: sudoc('Literature about the person', '?doc dcterms:subject ?idRef'),
+    sudocTheses: sudoc('Theses supervised by the person', '?doc aut:ths ?idRef'),
+    dnbBooks: dnb('Titles written by the person', '{ ?doc aut:aut ?gnd } UNION { ?doc dcterms:creator ?gnd }'),
+    dnbAbout: dnb('Literature about the person', '?doc dcterms:subject ?gnd .'),
+  };
   const PANELS = [
     { key: 'books', tabs: [
-      { name: 'Sudoc', source: 'idref', query: sudoc('Books written by the person', '?doc aut:aut ?idRef ; a bibo:Book') },
-      { name: 'DNB', source: 'wikidata', query: dnb('Titles written by the person', '{ ?doc aut:aut ?gnd } UNION { ?doc dcterms:creator ?gnd }') }] },
+      { name: 'Sudoc', source: 'idref', query: Q.sudocBooks },
+      { name: 'DNB', source: 'wikidata', query: Q.dnbBooks }] },
     { key: 'about', tabs: [
-      { name: 'Sudoc', source: 'idref', query: sudoc('Literature about the person', '?doc dcterms:subject ?idRef') },
-      { name: 'DNB', source: 'wikidata', query: dnb('Literature about the person', '?doc dcterms:subject ?gnd .') },
+      { name: 'Sudoc', source: 'idref', query: Q.sudocAbout },
+      { name: 'DNB', source: 'wikidata', query: Q.dnbAbout },
       { name: 'Wikidata', source: 'wiki', query: articles, pick: texts }] },
     { key: 'theses', tabs: [
-      { name: 'Sudoc', source: 'idref', query: sudoc('Theses supervised by the person', '?doc aut:ths ?idRef') }] },
+      { name: 'Sudoc', source: 'idref', query: Q.sudocTheses }] },
     { key: 'academic', tabs: [{ name: 'Wikidata', source: 'wiki', query: wikidata, kind: 'relations', pick: relations('advisor', 'student') }] },
     { key: 'coauthors', tabs: [{ name: 'Sudoc', source: 'idref', query: coauthors, kind: 'persons' }] },
     { key: 'interests', tabs: [{ name: 'LINDAS', source: 'parliament', query: interests, kind: 'interests' }] },
@@ -301,6 +308,8 @@ SELECT DISTINCT ?doc ?field ?text ?language ?type WHERE {
   };
   let started = false, follow = null;
   return {
+    /* every federated query of the person page as text, for the overview of federated queries */
+    queries: () => ({ ...Q, wikidata: wikidata(), schools: schools(), articles: articles(), coauthors, interests: interests() }),
     html: () => PANELS.map(p => `<div class="panel live" id="${p.key}Panel"${p.key === 'books' ? '' : ' hidden'}>
       <div class="live-head"><h2>${ES.t('person.' + p.key)}</h2><div class="seg live-tabs"></div></div>
       <div class="live-rows"></div><p class="note"></p><div class="live-query"></div></div>`).join(''),
