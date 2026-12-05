@@ -152,7 +152,8 @@
           <div><p class="eyebrow">09</p><h2 data-i18n="viz.kin.t"></h2><p data-i18n="viz.kin.d"></p></div>
           <div class="controls">
             <label for="kinShow" data-i18n="viz.net.min"></label>
-            <select id="kinShow"><option value="big" data-i18n="viz.kin.big"></option><option value="all" data-i18n="common.all"></option></select>
+            <select id="kinShow"><option value="10" data-i18n="viz.kin.big10"></option><option value="4" data-i18n="viz.kin.big"></option><option value="all" data-i18n="common.all"></option></select>
+            <div class="seg" id="kinSource"><button type="button" data-v="" aria-pressed="true" data-i18n="viz.kin.both"></button><button type="button" data-v="own" aria-pressed="false" data-i18n="viz.kin.own"></button><button type="button" data-v="wiki" aria-pressed="false">Wikidata</button></div>
             <span class="seg"><button type="button" id="kinOut" data-i18n-attr="aria-label:viz.net.out">−</button><button type="button" id="kinIn" data-i18n-attr="aria-label:viz.net.in">+</button></span>
           </div>
         </div>
@@ -160,6 +161,7 @@
         <div class="legend" id="kinLegend"></div>
         <p class="click-hint" data-i18n="viz.kin.hint"></p>
         <p class="note"><span id="kinCount"></span> <span data-i18n="viz.kin.note"></span></p>
+        <div id="kinOwnQuery"></div>
         <div id="kinQuery"></div>
       </article>
 
@@ -263,6 +265,16 @@ LIMIT 20`,
   academic: ES.FED.academic,
 
   kin: ES.FED.kin,
+
+  /* Parents and children, and marriages, as recorded in this database */
+  kinOwn: `
+# Family relations between persons of this database: parent and child (birth), and marriage
+SELECT DISTINCT ?relation ?a ?aName ?b ?bName WHERE {
+  { ?birth crm:P98 ?b . { ?birth crm:P97 ?a } UNION { ?birth crm:P96 ?a } BIND("parent" AS ?relation) }
+  UNION { ?marriage a sdh-slc:C3 ; sdh-slc:P15 ?a , ?b . FILTER(STR(?a) < STR(?b)) BIND("spouse" AS ?relation) }
+  ?a sdh-short:P9 ?aName .
+  ?b sdh-short:P9 ?bName .
+}`,
 };
 
 /* ======================= helpers ======================= */
@@ -446,6 +458,16 @@ async function drawBooks() {
 
 /* ======================= 8 academic family tree ======================= */
 /* The links of the groups of connected persons that have at least min persons, or of the largest group. */
+/* At most cap links: the largest groups first, so that the layout stays quick. */
+function largest(links, cap) {
+  if (links.length <= cap) return links;
+  const root = new Map(), find = (x) => { while (root.get(x) !== x) x = root.get(x); return x; };
+  links.forEach(l => [l.a, l.b].forEach(x => { if (!root.has(x)) root.set(x, x); }));
+  links.forEach(l => root.set(find(l.a), find(l.b)));
+  const by = d3.group(links, l => find(l.a)), keep = [];
+  [...by.values()].sort((a, b) => b.length - a.length).every(g => keep.length + g.length <= cap && keep.push(...g));
+  return keep;
+}
 function groups(links, min) {
   const root = new Map(), find = (x) => { while (root.get(x) !== x) x = root.get(x); return x; };
   links.forEach(l => [l.a, l.b].forEach(x => { if (!root.has(x)) root.set(x, x); }));
@@ -469,15 +491,24 @@ const KIN = { parent: '#25415d', spouse: '#d6002b', sibling: '#37b5b8', relative
 let kinView = null;
 function drawKin() {
   if (!state.kin) return;
-  const pairs = new Map();
-  Object.keys(KIN).forEach(k => state.kin.filter(r => r.relation === k).forEach(r => {
+  /* one line for each pair of persons: the relation first in KIN, and which sources record the pair at all */
+  const pairs = new Map(), rows = [...state.kin.map(r => ({ ...r, source: 'wiki' })), ...(state.kinOwn || []).map(r => ({ ...r, source: 'own' }))];
+  Object.keys(KIN).forEach(k => rows.filter(r => r.relation === k).forEach(r => {
     const a = ES.localId(r.a), b = ES.localId(r.b), key = [a, b].sort().join(' ');
-    if (a !== b && !pairs.has(key)) pairs.set(key, { a, nameA: r.aName.trim(), b, nameB: r.bName.trim(), n: 1, color: KIN[k], kind: ES.t('viz.kin.' + k), undirected: k !== 'parent', k });
+    if (a !== b && !pairs.has(key)) pairs.set(key, { a, nameA: r.aName.trim(), b, nameB: r.bName.trim(), n: 1, color: KIN[k], undirected: k !== 'parent', k, sources: new Set() });
   }));
-  const all = [...pairs.values()], links = document.getElementById('kinShow').value === 'all' ? all : groups(all, 4), names = new Map();
+  rows.forEach(r => { const p = pairs.get([ES.localId(r.a), ES.localId(r.b)].sort().join(' ')); if (p) p.sources.add(r.source); });
+  const only = state.kinSource || '', show = document.getElementById('kinShow').value;
+  const all = [...pairs.values()].filter(p => !only || p.sources.has(only)).map(p => ({ ...p,
+    dash: p.sources.has('own') ? null : '4 3',
+    kind: ES.t('viz.kin.' + p.k) + ' · ' + [...p.sources].sort().reverse().map(s => s === 'own' ? ES.t('viz.kin.own') : 'Wikidata').join(' + ') }));
+  const wanted = show === 'all' ? all : groups(all, +show), links = largest(wanted, 2500), names = new Map();
   links.forEach(l => { names.set(l.a, l.nameA); names.set(l.b, l.nameB); });
-  document.getElementById('kinCount').textContent = ES.t('viz.net.count', { p: ES.fmt(names.size), n: ES.fmt(links.length) });
-  document.getElementById('kinLegend').innerHTML = Object.entries(KIN).map(([k, c]) => `<span><i style="background:${c}"></i>${ES.t('viz.kin.' + k)} (${ES.fmt(links.filter(l => l.k === k).length)})</span>`).join('');
+  document.getElementById('kinCount').textContent = ES.t('viz.net.count', { p: ES.fmt(names.size), n: ES.fmt(links.length) })
+    + (links.length < wanted.length ? ' ' + ES.t('viz.kin.cap', { n: ES.fmt(wanted.length) }) : '');
+  document.getElementById('kinLegend').innerHTML = Object.entries(KIN).map(([k, c]) => `<span><i style="background:${c}"></i>${ES.t('viz.kin.' + k)} (${ES.fmt(links.filter(l => l.k === k).length)})</span>`).join('')
+    + `<span><i class="line"></i>${ES.t('viz.kin.inOwn')} (${ES.fmt(links.filter(l => l.sources.has('own')).length)})</span>`
+    + `<span><i class="line dashed"></i>${ES.t('viz.kin.onlyWiki')} (${ES.fmt(links.filter(l => !l.sources.has('own')).length)})</span>`;
   kinView = ES.charts.network(document.getElementById('kinChart'),
     [...names].map(([id, label]) => ({ id, label, href: ES.href('person.html?id=' + id) })), links, { arrows: true });
 }
@@ -490,6 +521,7 @@ function queryBoxes() {
   ES.queryBox(document.getElementById('mapQuery'), Q.map);
   ES.queryBox(document.getElementById('orgQuery'), Q.orgs);
   ES.queryBox(document.getElementById('acQuery'), Q.academic);
+  ES.queryBox(document.getElementById('kinOwnQuery'), Q.kinOwn);
   ES.queryBox(document.getElementById('kinQuery'), Q.kin);
 }
 
@@ -525,8 +557,14 @@ ES.init(() => {
   drawEdu();
   drawBooks();
   /* one after the other, because QLever limits the number of requests */
-  load('academic', Q.academic, 'acChart', drawAcademic).then(() => load('kin', Q.kin, 'kinChart', drawKin));
+  load('academic', Q.academic, 'acChart', drawAcademic)
+    .then(() => ES.sparql(Q.kinOwn).then(r => { state.kinOwn = r; }).catch(console.error))
+    .then(() => load('kin', Q.kin, 'kinChart', drawKin));
   document.getElementById('kinShow').addEventListener('change', drawKin);
+  document.querySelectorAll('#kinSource button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('#kinSource button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    state.kinSource = b.dataset.v; drawKin();
+  }));
   document.getElementById('kinIn').onclick = () => kinView && kinView.zoomBy(1.5);
   document.getElementById('kinOut').onclick = () => kinView && kinView.zoomBy(1 / 1.5);
   document.getElementById('acShow').addEventListener('change', drawAcademic);
