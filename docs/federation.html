@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Federated queries · Linked Elites Suisses</title>
+  <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=switzer@400,500,600,700&display=swap">
+  <link rel="stylesheet" href="assets/css/site.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+  <script src="assets/js/i18n.js"></script>
+  <script src="assets/js/core.js"></script>
+  <script src="assets/js/live.js"></script>
+  <script src="assets/js/federated.js"></script>
+</head>
+<body data-section="federation.html" data-title-key="fed.title">
+<main id="main">
+  <section class="page-hero">
+    <div class="container">
+      <p class="eyebrow" data-i18n="fed.eyebrow"></p>
+      <h1 data-i18n="fed.title"></h1>
+      <p data-i18n="fed.lead"></p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="panel">
+        <h2 data-i18n="fed.map"></h2>
+        <div class="fed-map-wrap"><div id="fedMap"></div></div>
+        <p class="click-hint" data-i18n="fed.map.hint"></p>
+        <p class="note" data-i18n="fed.map.hand"></p>
+      </div>
+
+      <div class="panel" id="queries">
+        <div class="live-head"><h2 data-i18n="fed.list"></h2><div class="seg" id="fedFilter"></div></div>
+        <p class="note" style="margin-top:0" data-i18n="fed.list.note"></p>
+        <div id="fedList"></div>
+      </div>
+
+      <div class="panel">
+        <h2 data-i18n="fed.detours"></h2>
+        <ul class="fed-detours">
+          <li data-i18n="fed.detour1"></li>
+          <li data-i18n="fed.detour2"></li>
+          <li data-i18n="fed.detour3"></li>
+          <li data-i18n="fed.detour4"></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+<script>
+/* The endpoints, the identifiers that lead from one to the next, and every federated query of the site.
+   The query texts are taken from live.js and federated.js, the code the pages themselves use. */
+const NODES = {
+  graph: { name: 'Linked Elites Suisses', host: 'swiss-elites.lod4hss.cloud', x: 120, y: 205, w: 220 },
+  wikidata: { name: 'Wikidata', host: 'qlever.dev', x: 540, y: 50 },
+  gnd: { name: 'DNB · GND', host: 'sparql.dnb.de', x: 540, y: 150 },
+  idref: { name: 'IdRef · Sudoc', host: 'data.idref.fr', x: 540, y: 260 },
+  zefix: { name: 'LINDAS · Zefix', host: 'ld.admin.ch', x: 540, y: 360 },
+  curia: { name: 'LINDAS · Curia', host: 'ld.admin.ch', x: 830, y: 50 },
+  dnb: { name: 'DNB', host: 'sparql.dnb.de', x: 830, y: 150 },
+};
+const EDGES = [
+  { from: 'graph', to: 'wikidata', label: 'owl:sameAs · P6231', count: 'wikidata' },
+  { from: 'graph', to: 'gnd', label: 'owl:sameAs (Wikidata)' },
+  { from: 'graph', to: 'idref', label: 'owl:sameAs', count: 'idref' },
+  { from: 'graph', to: 'zefix', key: 'fed.edge.hand', count: 'zefix', hand: true },
+  { from: 'wikidata', to: 'curia', label: 'P1307' },
+  { from: 'gnd', to: 'dnb', label: 'GND' },
+];
+const QUERIES = [
+  { key: 'facts', page: 'person', ex: 'p50522', chain: ['graph', 'wikidata'], live: 'wikidata' },
+  { key: 'schools', page: 'person', ex: 'p80457', chain: ['graph', 'wikidata'], live: 'schools' },
+  { key: 'articles', page: 'person', ex: 'p76591', chain: ['graph', 'wikidata'], live: 'articles' },
+  { key: 'interests', page: 'person', ex: 'p82928', chain: ['graph', 'wikidata', 'curia'], live: 'interests' },
+  { key: 'dnbBooks', page: 'person', ex: 'p76591', chain: ['graph', 'gnd', 'dnb'], live: 'dnbBooks' },
+  { key: 'dnbAbout', page: 'person', ex: 'p76591', chain: ['graph', 'gnd', 'dnb'], live: 'dnbAbout' },
+  { key: 'sudocBooks', page: 'person', ex: 'p80012', chain: ['graph', 'idref'], live: 'sudocBooks' },
+  { key: 'sudocAbout', page: 'person', ex: 'p76591', chain: ['graph', 'idref'], live: 'sudocAbout' },
+  { key: 'sudocTheses', page: 'person', ex: 'p80012', chain: ['graph', 'idref'], live: 'sudocTheses' },
+  { key: 'coauthors', page: 'person', ex: 'p50023', chain: ['graph', 'idref', 'graph'], live: 'coauthors' },
+  { key: 'register', page: 'organisation', ex: 'g3803', chain: ['graph', 'zefix'], query: () => ES.FED.register('177463') },
+  { key: 'mapWiki', page: 'viz', anchor: 'birthplaces', chain: ['wikidata', 'graph'], query: () => ES.FED.mapWiki() },
+  { key: 'books', page: 'viz', anchor: 'books', chain: ['graph', 'idref'], query: () => ES.FED.books('g80') },
+  { key: 'academic', page: 'viz', anchor: 'academic', chain: ['wikidata', 'graph'], query: () => ES.FED.academic },
+  { key: 'kin', page: 'viz', anchor: 'families', chain: ['wikidata', 'graph'], query: () => ES.FED.kin },
+  { key: 'bornwd', page: 'persons', ex: 'Q72', chain: ['wikidata', 'graph'] },
+];
+const st = { node: null, counts: {}, results: {}, names: {} };
+const lives = {};
+const queryOf = (q) => q.live ? (lives[q.ex] ||= ES.live(q.ex, {})).queries()[q.live] : q.query ? q.query() : null;
+const pageUrl = (q) => ({
+  person: `person.html?id=${q.ex}`, organisation: `organisation.html?id=${q.ex}`,
+  viz: `visualisations.html#${q.anchor}`, persons: `persons.html?bornwd=${q.ex}`,
+})[q.page];
+
+/* ---------- diagram ---------- */
+function drawMap() {
+  const el = document.getElementById('fedMap'), W = 930, H = 400, h = 52, width = (n) => n.w || 176;
+  const used = (n) => QUERIES.filter(q => q.chain.includes(n)).length;
+  const active = (e) => !st.node || e.from === st.node || e.to === st.node;
+  el.innerHTML = '';
+  /* on a narrow screen the arrows as a list, because the diagram would be too small to read */
+  if (el.parentElement.clientWidth < 600) {
+    const chip = (k) => `<button type="button" class="fed-chip${k === 'graph' ? ' own' : ''}" data-k="${k}" aria-pressed="${st.node === k}">${ES.esc(NODES[k].name)} <b>${used(k)}</b></button>`;
+    el.innerHTML = `<ul class="fed-edges">${EDGES.map(e => {
+      const n = st.counts[e.count];
+      return `<li class="${e.hand ? 'hand' : ''}${active(e) ? '' : ' dim'}">${chip(e.from)}<span class="fed-via">→ ${ES.esc(e.label || ES.t(e.key))}${n ? ` · ${ES.t(e.count === 'zefix' ? 'fed.edge.orgs' : 'fed.edge.persons', { n: ES.fmt(n) })}` : ''}</span>${chip(e.to)}</li>`;
+    }).join('')}</ul>`;
+    el.querySelectorAll('.fed-chip').forEach(b => b.onclick = () => choose(b.dataset.k));
+    return;
+  }
+  const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('class', 'fed-map').attr('role', 'img')
+    .attr('aria-label', ES.t('fed.map'));
+  svg.append('defs').append('marker').attr('id', 'fedArrow').attr('viewBox', '0 0 10 10').attr('refX', 9).attr('refY', 5)
+    .attr('markerWidth', 7).attr('markerHeight', 7).attr('orient', 'auto-start-reverse')
+    .append('path').attr('d', 'M0,0 L10,5 L0,10 z').attr('class', 'fed-arrowhead');
+  EDGES.forEach(e => {
+    const a = NODES[e.from], b = NODES[e.to], x1 = a.x + width(a) / 2, x2 = b.x - width(b) / 2, mx = (x1 + x2) / 2;
+    const g = svg.append('g').attr('class', 'fed-edge' + (e.hand ? ' hand' : '') + (active(e) ? '' : ' dim'));
+    g.append('path').attr('d', `M${x1},${a.y} C${mx},${a.y} ${mx},${b.y} ${x2},${b.y}`).attr('marker-end', 'url(#fedArrow)');
+    const n = st.counts[e.count];
+    const text = [e.label || ES.t(e.key), n ? ES.t(e.count === 'zefix' ? 'fed.edge.orgs' : 'fed.edge.persons', { n: ES.fmt(n) }) : ''].filter(Boolean);
+    /* labels of the arrows leaving our graph stand where the arrows have parted, three fifths of the way */
+    const t = e.from === 'graph' ? .6 : .5, u = 1 - t, bez = (p0, p1, p2, p3) => u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3;
+    const lx = bez(x1, mx, mx, x2), ly = bez(a.y, a.y, b.y, b.y);
+    const label = g.append('text').attr('x', lx).attr('y', ly - (text.length - 1) * 7).attr('text-anchor', 'middle');
+    text.forEach((s, i) => label.append('tspan').attr('x', lx).attr('dy', i ? 14 : 0).attr('class', i ? 'count' : '').text(s));
+    const box = label.node().getBBox();
+    g.insert('rect', 'text').attr('x', box.x - 4).attr('y', box.y - 2).attr('width', box.width + 8).attr('height', box.height + 4).attr('rx', 4);
+  });
+  Object.entries(NODES).forEach(([k, n]) => {
+    const g = svg.append('g').attr('class', 'fed-node' + (k === 'graph' ? ' own' : '') + (st.node === k ? ' on' : '') + (st.node && st.node !== k && !EDGES.some(e => active(e) && (e.from === k || e.to === k)) ? ' dim' : ''))
+      .attr('transform', `translate(${n.x - width(n) / 2},${n.y - h / 2})`).attr('tabindex', 0).attr('role', 'button')
+      .attr('aria-pressed', String(st.node === k)).attr('aria-label', `${n.name}: ${ES.t('fed.n', { n: used(k) })}`)
+      .on('click', () => choose(k)).on('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); choose(k); } });
+    g.append('rect').attr('width', width(n)).attr('height', h).attr('rx', 12);
+    g.append('text').attr('x', 14).attr('y', 22).attr('class', 'name').text(n.name);
+    g.append('text').attr('x', 14).attr('y', 40).attr('class', 'host').text(n.host);
+    g.append('text').attr('x', width(n) - 12).attr('y', 22).attr('text-anchor', 'end').attr('class', 'badge').text(used(k));
+  });
+}
+function choose(k) {
+  st.node = st.node === k ? null : k;
+  drawMap(); drawFilter(); drawList();
+}
+
+/* ---------- list ---------- */
+function drawFilter() {
+  const el = document.getElementById('fedFilter');
+  el.innerHTML = [['', ES.t('fed.list.all')], ...Object.entries(NODES).map(([k, n]) => [k, n.name])]
+    .map(([k, name]) => `<button type="button" data-k="${k}" aria-pressed="${(st.node || '') === k}">${ES.esc(name)}</button>`).join('');
+  el.querySelectorAll('button').forEach(b => b.onclick = () => { st.node = b.dataset.k || null; drawMap(); drawFilter(); drawList(); });
+}
+function result(q) {
+  const r = st.results[q.key];
+  if (!r) return '';
+  if (r.pending) return `<span class="fed-result">${ES.t('common.loading')}</span>`;
+  if (r.error) return `<span class="fed-result error">${ES.t('fed.error')}</span>`;
+  return `<span class="fed-result ok">${ES.t('fed.result', { n: ES.fmt(r.n), s: (r.ms / 1000).toLocaleString(ES.lang, { maximumFractionDigits: 1 }) })}</span>`;
+}
+function drawList() {
+  const el = document.getElementById('fedList');
+  const shown = QUERIES.filter(q => !st.node || q.chain.includes(st.node));
+  el.innerHTML = shown.map(q => `<article class="fed-query" id="q-${q.key}">
+    <div class="fed-query-head">
+      <div><h3>${ES.t(`fed.q.${q.key}.t`)}</h3><p>${ES.t(`fed.q.${q.key}.d`)}</p></div>
+      <span class="pill">${ES.t('fed.page.' + q.page)}</span>
+    </div>
+    <ol class="fed-chain">${q.chain.map(k => `<li class="${k === 'graph' ? 'own' : ''}">${ES.esc(NODES[k].name)}</li>`).join('<li class="arrow" aria-hidden="true">→</li>')}</ol>
+    <div class="btn-row">
+      <a class="btn btn-sm" href="${ES.href(pageUrl(q))}">${q.ex ? ES.t('fed.example') + ': ' + ES.esc(st.names[q.ex] || (q.page === 'persons' ? ES.t('fed.zurich') : q.ex)) : ES.t('fed.open')} ↗</a>
+      ${queryOf(q) ? `<button type="button" class="btn btn-sm btn-primary" data-test="${q.key}">${ES.t('fed.test')}</button>` : ''}
+      <span data-result="${q.key}">${result(q)}</span>
+    </div>
+    ${queryOf(q) ? `<div class="fed-qbox" data-q="${q.key}"></div>` : `<p class="note">${ES.t('fed.onpage')}</p>`}
+  </article>`).join('');
+  shown.forEach(q => { const box = el.querySelector(`[data-q="${q.key}"]`); if (box) ES.queryBox(box, queryOf(q)); });
+  el.querySelectorAll('[data-test]').forEach(b => b.onclick = () => test(QUERIES.find(q => q.key === b.dataset.test)));
+}
+async function test(q) {
+  const t0 = performance.now(), set = () => { const s = document.querySelector(`[data-result="${q.key}"]`); if (s) s.innerHTML = result(q); };
+  st.results[q.key] = { pending: true }; set();
+  /* not from the cache of the page, so that the time is real */
+  const query = ES.q(queryOf(q)) + `\n# ${Date.now()}`;
+  try {
+    const r = await fetch(ES.ENDPOINT + '?query=' + encodeURIComponent(query), { headers: { Accept: 'application/sparql-results+json' } });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    st.results[q.key] = { n: j.results.bindings.length, ms: performance.now() - t0 };
+  } catch (e) { console.error(e); st.results[q.key] = { error: true }; }
+  set();
+}
+
+/* ---------- counts on the arrows, live from our graph ---------- */
+async function counts() {
+  const n = (host) => ES.sparql(`SELECT (COUNT(DISTINCT ?p) AS ?n) WHERE { ?p a crm:E21 ; owl:sameAs ?x . FILTER(CONTAINS(STR(?x), "${host}")) }`)
+    .then(r => +r[0].n).catch(() => null);
+  const zefix = d3.csv('data/zefix_links.csv').then(r => r.length).catch(() => null);
+  [st.counts.wikidata, st.counts.idref, st.counts.zefix] = await Promise.all([n('wikidata.org'), n('idref.fr'), zefix]);
+  drawMap();
+}
+
+/* names of the examples, from our graph */
+async function names() {
+  const ids = [...new Set(QUERIES.filter(q => /^[pg]\d+$/.test(q.ex || '')).map(q => q.ex))];
+  const rows = await ES.sparql(`SELECT ?x ?name WHERE { VALUES ?x { ${ids.map(i => 'es:' + i).join(' ')} } ?x sdh-short:P9 ?name }`).catch(() => []);
+  rows.forEach(r => { st.names[ES.localId(r.x)] = r.name; });
+  drawList();
+}
+
+ES.init(() => {
+  const all = () => { drawMap(); drawFilter(); drawList(); };
+  all();
+  counts();
+  names();
+  document.addEventListener('es:lang', all);
+  addEventListener('resize', ES.debounce(drawMap, 200));
+});
+</script>
+</body>
+</html>

@@ -167,6 +167,7 @@ const NAV = [
   ['visualisations.html', 'nav.viz'],
   ['persons.html', 'nav.persons'],
   ['organisations.html', 'nav.orgs'],
+  ['federation.html', 'nav.federation'],
 ];
 
 ES.renderHeader = function () {
