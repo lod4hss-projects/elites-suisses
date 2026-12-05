@@ -1,6 +1,6 @@
 /* Panels of the person page that are filled by federated queries (IdRef/Sudoc, DNB, LINDAS, Wikidata).
 
-   ES.live(id, { idref, wikidata, lindas, onWikidata, onSchools }) returns { html, mount }: html is the markup of the
+   ES.live(id, { idref, wikidata, lindas, parliament, onWikidata, onSchools }) returns { html, mount }: html is the markup of the
    (still hidden) panels, mount() fills them. The queries of one source run one after the other,
    so that a profile never sends more than one request per source at a time. */
 window.ES = window.ES || {};
@@ -51,6 +51,29 @@ ORDER BY ?year ?title`;
 SELECT ?mandate ?organisation ?paid ?function WHERE {
   ${P} owl:sameAs ?member .
   FILTER(STRSTARTS(STR(?member), "https://politics.ld.admin.ch/person/"))
+  SERVICE <https://ld.admin.ch/query> {
+    GRAPH <https://lindas.admin.ch/fch/curia> {
+      ?mandate schema:member ?member ; schema:memberOf ?org .
+      ?org a schema:LobbyOrganization ; schema:name ?organisation .
+      OPTIONAL { ?mandate schema:hasSalary ?paid }
+      OPTIONAL { ?mandate schema:additionalType/schema:name ?function . FILTER(LANG(?function) = "${ES.lang}") }
+    }
+  }
+}
+ORDER BY ?organisation`;
+
+  /* For members of parliament without a link to LINDAS in our graph: Wikidata knows the number of the member (P1307).
+     The address must be built inside the SERVICE block of Wikidata, otherwise LINDAS returns everyone. */
+  const interestsWikidata = () => `PREFIX schema: <http://schema.org/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+# Interests declared by the member of parliament: our graph → Wikidata (P1307, through QLever) → LINDAS
+SELECT ?mandate ?organisation ?paid ?function WHERE {
+  ${P} owl:sameAs ?item .
+  FILTER(CONTAINS(STR(?item), "wikidata.org"))
+  SERVICE <https://qlever.dev/api/wikidata> {
+    ?item wdt:P1307 ?number .
+    BIND(IRI(CONCAT("https://politics.ld.admin.ch/person/", ?number)) AS ?member)
+  }
   SERVICE <https://ld.admin.ch/query> {
     GRAPH <https://lindas.admin.ch/fch/curia> {
       ?mandate schema:member ?member ; schema:memberOf ?org .
@@ -233,9 +256,11 @@ SELECT DISTINCT ?doc ?field ?text ?language ?type WHERE {
       { name: 'Sudoc', source: 'idref', query: Q.sudocTheses }] },
     { key: 'academic', tabs: [{ name: 'Wikidata', source: 'wiki', query: wikidata, kind: 'relations', pick: relations('advisor', 'student') }] },
     { key: 'coauthors', tabs: [{ name: 'Sudoc', source: 'idref', query: coauthors, kind: 'persons' }] },
-    { key: 'interests', tabs: [{ name: 'LINDAS', source: 'lindas', query: interests, kind: 'interests' }] },
+    /* the link of our graph first; through Wikidata only for members of parliament without one */
+    { key: 'interests', tabs: [has.lindas ? { name: 'LINDAS', source: 'lindas', query: interests, kind: 'interests' }
+      : { name: 'LINDAS', source: 'parliament', query: interestsWikidata, kind: 'interests' }] },
     { key: 'honours', tabs: [{ name: 'Wikidata', source: 'wiki', query: wikidata, kind: 'relations', pick: relations('award', 'member', 'archive') }] },
-  ].map(p => ({ ...p, tabs: p.tabs.filter(t => ({ ...has, wiki: has.wikidata })[t.source]), active: 0, all: false })).filter(p => p.tabs.length);
+  ].map(p => ({ ...p, tabs: p.tabs.filter(t => ({ ...has, wiki: has.wikidata, parliament: has.wikidata && has.parliament })[t.source]), active: 0, all: false })).filter(p => p.tabs.length);
 
   const queryOf = (t) => typeof t.query === 'function' ? t.query() : t.query;
   const table = (cols, rows) => `<div class="table-wrap"><table class="data"><thead><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead>
@@ -303,7 +328,7 @@ SELECT DISTINCT ?doc ?field ?text ?language ?type WHERE {
   let started = false, follow = null;
   return {
     /* every federated query of the person page as text, for the overview of federated queries */
-    queries: () => ({ ...Q, wikidata: wikidata(), schools: schools(), articles: articles(), coauthors, interests: interests() }),
+    queries: () => ({ ...Q, wikidata: wikidata(), schools: schools(), articles: articles(), coauthors, interests: interests(), interestsWikidata: interestsWikidata() }),
     html: () => PANELS.map(p => `<div class="panel live" id="${p.key}Panel"${p.key === 'books' ? '' : ' hidden'}>
       <div class="live-head"><h2>${ES.t('person.' + p.key)}</h2><div class="seg live-tabs"></div></div>
       <div class="live-rows"></div><p class="note"></p><div class="live-query"></div></div>`).join(''),
@@ -321,14 +346,14 @@ SELECT DISTINCT ?doc ?field ?text ?language ?type WHERE {
       const verdict = checked.then(ok => {
         if (ok) return;
         PANELS.forEach(p => {
-          p.tabs = p.tabs.filter(t => t.source === 'idref'); p.active = 0;
+          p.tabs = p.tabs.filter(t => t.source === 'idref' || t.source === 'lindas'); p.active = 0;
           if (!p.tabs.length) document.getElementById(p.key + 'Panel')?.remove();
         });
         PANELS.splice(0, PANELS.length, ...PANELS.filter(p => p.tabs.length));
         PANELS.forEach(draw);
       });
       const queue = {};
-      all.forEach(([p, t]) => { queue[t.source] = (queue[t.source] || (t.source === 'idref' ? Promise.resolve() : verdict)).then(() => p.tabs.includes(t) ? load(p, t) : null); });
+      all.forEach(([p, t]) => { queue[t.source] = (queue[t.source] || (/^(idref|lindas)$/.test(t.source) ? Promise.resolve() : verdict)).then(() => p.tabs.includes(t) ? load(p, t) : null); });
       /* keep the panel named in the address in view while panels above it appear, until the reader scrolls */
       follow = PANELS.find(p => location.hash === `#${p.key}Panel`);
       ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(e => addEventListener(e, () => { follow = null; }, { once: true, passive: true }));
