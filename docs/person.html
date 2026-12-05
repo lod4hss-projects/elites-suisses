@@ -90,6 +90,16 @@ const lindasId = () => d3.csv('data/lindas_links.csv')
   .then(rows => (rows.find(r => r.person === ID) || {}).lindas)
   .catch(() => null);
 
+/* Portraits from Wikimedia Commons, cached in the repository with artist and licence; see scripts/portraits.py.
+   Shown only once the check of the Wikidata item has passed, so that no picture of another person appears. */
+const cached = () => d3.json(`data/portraits/meta/${ID.slice(-2)}.json`).then(m => m[ID] || {}).catch(() => ({}));
+function portrait(image, name) {
+  if (!image) return '';
+  const licence = image.licenceUrl ? `<a href="${ES.esc(image.licenceUrl)}" target="_blank" rel="noopener">${ES.esc(image.licence)}</a>` : ES.esc(image.licence);
+  return `<figure class="portrait"><img src="data/portraits/${ES.esc(image.file)}" alt="${ES.esc(name)}" loading="lazy">
+    <figcaption>${image.artist ? ES.esc(image.artist) + ' · ' : ''}${licence} · <a href="${ES.esc(image.page)}" target="_blank" rel="noopener">Wikimedia Commons</a></figcaption></figure>`;
+}
+
 function table(cols, rows) {
   return `<div class="table-wrap"><table class="data"><thead><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead>
     <tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -190,6 +200,7 @@ function showWikidata() {
   document.getElementById('family').innerHTML = family();
   const warning = document.getElementById('wikidataWarning');
   warning.hidden = w.ok;
+  if (w.ok && (D.cached || {}).item === (w.item || '').split('/').pop()) document.getElementById('portrait').innerHTML = portrait(D.cached.image, D.base[0].name);
   if (!w.ok) {
     const years = [w.born.join('/'), w.died.join('/')].filter(Boolean).join('–');
     warning.textContent = ES.t('person.wikidata.wrong', { n: w.name + (years ? ` (${years})` : '') });
@@ -239,6 +250,7 @@ function render() {
     </div>
     <aside>
       <div class="panel"><h2>${ES.t('person.facts')}</h2>
+        <div id="portrait"></div>
         <ul class="facts">
           <li><span>${ES.t('person.born')}</span><span id="born">${ES.year(b.birth) || '–'}</span></li>
           <li><span>${ES.t('person.died')}</span><span id="died">${ES.year(b.death) || '–'}</span></li>
@@ -269,9 +281,10 @@ ES.init(async () => {
   ES.loading(c);
   try {
     const keys = Object.keys(Q);
-    const [lindas, ...res] = await Promise.all([lindasId(), ...keys.map(k => ES.sparql(Q[k]))]);
+    const [lindas, portraits, ...res] = await Promise.all([lindasId(), cached(), ...keys.map(k => ES.sparql(Q[k]))]);
     keys.forEach((k, i) => D[k] = res[i]);
     D.lindas = lindas;
+    D.cached = portraits;
     render();
   } catch (e) { ES.fail(c, e); }
   document.addEventListener('es:lang', render);
