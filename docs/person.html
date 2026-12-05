@@ -120,6 +120,57 @@ function timeline(el, rows) {
   });
 }
 
+/* ---------- Wikidata beside our own data ---------- */
+/* Some owl:sameAs links lead to another person, mostly one with the same first name and the same years.
+   The item is taken as wrong if our family name does not occur in its names, or if the years are far apart. */
+function plausible(w, b) {
+  if (!w.names.length) return true;
+  const far = (years, own) => ES.year(own) && years.length && years.every(y => Math.abs(y - own) > 10);
+  return ES.sameFamilyName(b.name, w.names) && !(far(w.born, b.birth) && !w.died.includes(ES.year(b.death)));
+}
+const wikiLink = (uri, text) => `<a class="source" href="${ES.esc(uri)}" target="_blank" rel="noopener">Wikidata: ${ES.esc(text)}</a>`;
+
+/* Our relatives with a pill "Wikidata" if Wikidata has the same person, with the other name below if it differs;
+   relatives that only Wikidata knows follow at the end. */
+function family() {
+  const birth = (D.birth || [])[0] || {}, rest = new Set(D.wiki && D.wiki.ok ? D.wiki.kin : []), rows = [];
+  /* Wikidata often has the married name: "Sartorius, Anna Katharina" is "Anna Barth" there. */
+  const married = (name) => D.base[0].name.replace(/,[^,]*$/, '') + ',' + name.replace(/^.*,/, '');
+  const add = (key, uri, name, relations, single, extra = '') => {
+    const known = [...rest].filter(k => relations.includes(k.relation));
+    const hit = known.find(k => k.person === uri) || known.find(k => ES.sameName(name, k.label, key !== 'person.children') || (/mother|spouse/.test(relations[0]) && ES.sameName(married(name), k.label, true))), other = !hit && single ? known[0] : null;
+    if (hit || other) rest.delete(hit || other);
+    rows.push([ES.t(key), ES.personLink(uri, name) + extra + (hit ? ` <a class="pill wd" href="${ES.esc(hit.other)}" target="_blank" rel="noopener">Wikidata</a>` : '')
+      + (other ? `<br>${wikiLink(other.other, other.label)}` : '')]);
+  };
+  if (birth.father) add('person.father', birth.father, birth.fatherName, ['father', 'parent'], true);
+  if (birth.mother) add('person.mother', birth.mother, birth.motherName, ['mother', 'parent'], true);
+  const spouses = D.spouses || [];
+  spouses.forEach(s => add('person.spouses', s.spouse, s.name, ['spouse'], spouses.length === 1 && [...rest].filter(k => k.relation === 'spouse').length === 1));
+  (D.children || []).forEach(s => add('person.children', s.child, s.name, ['child'], false, ES.year(s.born) ? ` <span class="pill">${s.born}</span>` : ''));
+  rest.forEach(k => rows.push([ES.t('relation.' + k.relation), k.person ? `${ES.personLink(k.person, k.name)}<br><a class="source" href="${ES.esc(k.other)}" target="_blank" rel="noopener">Wikidata</a>` : wikiLink(k.other, k.label)]));
+  return rows.length ? `<ul class="facts">${rows.map(([k, v]) => `<li><span>${k}</span><span>${v}</span></li>`).join('')}</ul>
+    ${D.wiki && D.wiki.ok && D.wiki.kin.length ? `<p class="note">${ES.t('person.family.note')}</p>` : ''}` : `<p class="empty">${ES.t('person.none')}</p>`;
+}
+
+function showWikidata() {
+  const w = D.wiki, b = D.base[0];
+  document.getElementById('family').innerHTML = family();
+  const warning = document.getElementById('wikidataWarning');
+  warning.hidden = w.ok;
+  if (!w.ok) {
+    const years = [w.born.join('/'), w.died.join('/')].filter(Boolean).join('–');
+    warning.textContent = ES.t('person.wikidata.wrong', { n: w.name + (years ? ` (${years})` : '') });
+    return;
+  }
+  /* years of birth and death only if Wikidata has another one or our graph has none */
+  [['born', w.born, b.birth], ['died', w.died, b.death]].forEach(([id, years, own]) => {
+    if (years.length && !years.includes(ES.year(own))) document.getElementById(id).innerHTML = (ES.year(own) ? ES.year(own) + '<br>' : '') + wikiLink(w.item, years.join(' / '));
+  });
+  /* place of birth only if our graph has none */
+  if (w.place && !((D.birth || [])[0] || {}).placeLabel) document.getElementById('birthplace').innerHTML = wikiLink(w.place.other, w.place.label);
+}
+
 function render() {
   const c = document.getElementById('content');
   if (!ID) { c.innerHTML = `<div class="status error">${ES.t('person.notfound')}</div>`; return; }
@@ -137,25 +188,10 @@ function render() {
 
   live ||= ES.live(ID, { idref: links.some(l => l.key === 'idref'), wikidata: links.some(l => l.key === 'wikidata'),
     parliament: (D.mandates || []).some(m => /g(79|81)$/.test(m.org)),
-    onLife: ({ item, place, born, died }) => {
-      /* years of birth and death only if Wikidata has another one or our graph has none */
-      [['born', born, b.birth], ['died', died, b.death]].forEach(([id, years, own]) => {
-        const el = document.getElementById(id);
-        if (!el || !years.length || years.includes(ES.year(own))) return;
-        el.innerHTML = `${ES.year(own) || ''}${ES.year(own) ? '<br>' : ''}<a class="source" href="${ES.esc(item)}" target="_blank" rel="noopener">Wikidata: ${years.map(ES.esc).join(' / ')}</a>`;
-      });
-      /* place of birth only if our graph has none */
-      const el = document.getElementById('birthplace');
-      if (el && place && !((D.birth || [])[0] || {}).placeLabel) el.innerHTML = `<a href="${ES.esc(place.other)}" target="_blank" rel="noopener">${ES.esc(place.label)}</a><br><small class="source">Wikidata</small>`;
-    } });
+    onWikidata: (w) => { D.wiki = w; w.ok = plausible(w, b); showWikidata(); return w.ok; } });
 
   const mand = D.mandates || [];
   const edu = D.education || [];
-  const fam = [];
-  if (birth.father) fam.push([ES.t('person.father'), ES.personLink(birth.father, birth.fatherName)]);
-  if (birth.mother) fam.push([ES.t('person.mother'), ES.personLink(birth.mother, birth.motherName)]);
-  (D.spouses || []).forEach(s => fam.push([ES.t('person.spouses'), ES.personLink(s.spouse, s.name)]));
-  (D.children || []).forEach(s => fam.push([ES.t('person.children'), ES.personLink(s.child, s.name) + (ES.year(s.born) ? ` <span class="pill">${s.born}</span>` : '')]));
 
   c.innerHTML = `<div class="profile-grid">
     <div>
@@ -179,14 +215,13 @@ function render() {
           <li><span>${ES.t('person.birthplace')}</span><span id="birthplace">${ES.esc(birth.placeLabel || '–')}</span></li>
         </ul>
       </div>
-      <div class="panel"><h2>${ES.t('person.family')}</h2>
-        ${fam.length ? `<ul class="facts">${fam.map(([k, v]) => `<li><span>${k}</span><span>${v}</span></li>`).join('')}</ul>` : none}
-      </div>
+      <div class="panel"><h2>${ES.t('person.family')}</h2><div id="family">${family()}</div></div>
       <div class="panel"><h2>${ES.t('person.links')}</h2>
         <div class="btn-row">
           ${unil ? `<a class="btn btn-sm btn-primary" href="${unil}" target="_blank" rel="noopener">${ES.t('person.unil')} ↗</a>` : ''}
           ${links.map(l => `<a class="btn btn-sm" href="${ES.esc(l.uri)}" target="_blank" rel="noopener"${l.key ? ` title="${ES.esc(ES.t('link.' + l.key))}"` : ''}>${ES.esc((l.name + ' ' + l.id).trim())} ↗</a>`).join('')}
         </div>
+        <p class="note" id="wikidataWarning" hidden></p>
         <p class="note">${ES.t('person.uri')}: <code style="word-break:break-all">${ES.esc(uri)}</code></p>
       </div>
     </aside>

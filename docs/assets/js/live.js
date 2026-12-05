@@ -1,6 +1,6 @@
 /* Panels of the person page that are filled by federated queries (IdRef/Sudoc, DNB, LINDAS, Wikidata).
 
-   ES.live(id, { idref, wikidata, parliament, onLife }) returns { html, mount }: html is the markup of the
+   ES.live(id, { idref, wikidata, parliament, onWikidata }) returns { html, mount }: html is the markup of the
    (still hidden) panels, mount() fills them. The queries of one source run one after the other,
    so that a profile never sends more than one request per source at a time. */
 window.ES = window.ES || {};
@@ -88,36 +88,42 @@ ORDER BY DESC(?n) ?name`;
   const LANGUAGES = '"mul", "en", "fr", "de", "it"';
   const rank = (l) => l === ES.lang ? 0 : ['mul', 'en', 'fr', 'de', 'it', ''].indexOf(l) + 1;
 
-  /* One query for three panels, the birthplace and the years of birth and death: relatives, advisors and students, awards, memberships and archives.
+  /* One query for the names of the item, life dates, birthplace, relatives, advisors and students, awards, memberships and archives.
+     It comes first, because it shows whether the item is the right person.
      QLever mirrors Wikidata; the Wikidata Query Service itself refuses requests from our endpoint. */
   const wikidata = () => `PREFIX wdt: <http://www.wikidata.org/prop/direct/>
 PREFIX p: <http://www.wikidata.org/prop/>
 PREFIX psv: <http://www.wikidata.org/prop/statement/value/>
 PREFIX wikibase: <http://wikiba.se/ontology#>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-# Relatives, doctoral advisors and students, awards, memberships, archives, birthplace and life dates, from Wikidata through QLever
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+# Names, relatives, doctoral advisors and students, awards, memberships, archives, birthplace and life dates, from Wikidata through QLever
 SELECT DISTINCT ?relation ?other ?label ?language ?year ?person ?name WHERE {
   ${P} owl:sameAs ?item .
   FILTER(CONTAINS(STR(?item), "wikidata.org"))
   SERVICE <https://qlever.dev/api/wikidata> {
-    { ?item wdt:P184 ?other . BIND("advisor" AS ?relation) } UNION { ?other wdt:P185 ?item . BIND("advisor" AS ?relation) }
-    UNION { ?item wdt:P185 ?other . BIND("student" AS ?relation) } UNION { ?other wdt:P184 ?item . BIND("student" AS ?relation) }
-    UNION { ?item wdt:P166 ?other . BIND("award" AS ?relation) }
-    UNION { ?item wdt:P463 ?other . BIND("member" AS ?relation) }
-    UNION { ?item wdt:P485 ?other . BIND("archive" AS ?relation) }
-    UNION { ?item wdt:P19 ?other . BIND("birthplace" AS ?relation) }
-    UNION { ?item wdt:P22 ?other . BIND("father" AS ?relation) }
-    UNION { ?item wdt:P25 ?other . BIND("mother" AS ?relation) }
-    UNION { ?other wdt:P40 ?item . BIND("parent" AS ?relation) }
-    UNION { { ?item wdt:P26 ?other } UNION { ?other wdt:P26 ?item } BIND("spouse" AS ?relation) }
-    UNION { { ?item wdt:P40 ?other } UNION { ?other wdt:P22 ?item } UNION { ?other wdt:P25 ?item } BIND("child" AS ?relation) }
-    UNION { { ?item wdt:P3373 ?other } UNION { ?other wdt:P3373 ?item } BIND("sibling" AS ?relation) }
-    UNION { { ?item wdt:P1038 ?other } UNION { ?other wdt:P1038 ?item } BIND("relative" AS ?relation) }
-    UNION { ?item p:P569 ?birth . ?birth a wikibase:BestRank ; psv:P569 ?born . ?born wikibase:timeValue ?date ; wikibase:timePrecision ?precision .
-      FILTER(?precision >= 9) BIND(YEAR(?date) AS ?year) BIND("born" AS ?relation) BIND(?item AS ?other) }
-    UNION { ?item p:P570 ?death . ?death a wikibase:BestRank ; psv:P570 ?died . ?died wikibase:timeValue ?date ; wikibase:timePrecision ?precision .
-      FILTER(?precision >= 9) BIND(YEAR(?date) AS ?year) BIND("died" AS ?relation) BIND(?item AS ?other) }
-    ?other rdfs:label ?label . BIND(LANG(?label) AS ?language)
+    { { ?item rdfs:label ?label } UNION { ?item skos:altLabel ?label } BIND("self" AS ?relation) BIND(?item AS ?other) }
+    UNION {
+      { ?item wdt:P184 ?other . BIND("advisor" AS ?relation) } UNION { ?other wdt:P185 ?item . BIND("advisor" AS ?relation) }
+      UNION { ?item wdt:P185 ?other . BIND("student" AS ?relation) } UNION { ?other wdt:P184 ?item . BIND("student" AS ?relation) }
+      UNION { ?item wdt:P166 ?other . BIND("award" AS ?relation) }
+      UNION { ?item wdt:P463 ?other . BIND("member" AS ?relation) }
+      UNION { ?item wdt:P485 ?other . BIND("archive" AS ?relation) }
+      UNION { ?item wdt:P19 ?other . BIND("birthplace" AS ?relation) }
+      UNION { ?item wdt:P22 ?other . BIND("father" AS ?relation) }
+      UNION { ?item wdt:P25 ?other . BIND("mother" AS ?relation) }
+      UNION { ?other wdt:P40 ?item . BIND("parent" AS ?relation) }
+      UNION { { ?item wdt:P26 ?other } UNION { ?other wdt:P26 ?item } BIND("spouse" AS ?relation) }
+      UNION { { ?item wdt:P40 ?other } UNION { ?other wdt:P22 ?item } UNION { ?other wdt:P25 ?item } BIND("child" AS ?relation) }
+      UNION { { ?item wdt:P3373 ?other } UNION { ?other wdt:P3373 ?item } BIND("sibling" AS ?relation) }
+      UNION { { ?item wdt:P1038 ?other } UNION { ?other wdt:P1038 ?item } BIND("relative" AS ?relation) }
+      UNION { ?item p:P569 ?birth . ?birth a wikibase:BestRank ; psv:P569 ?born . ?born wikibase:timeValue ?date ; wikibase:timePrecision ?precision .
+        FILTER(?precision >= 9) BIND(YEAR(?date) AS ?year) BIND("born" AS ?relation) BIND(?item AS ?other) }
+      UNION { ?item p:P570 ?death . ?death a wikibase:BestRank ; psv:P570 ?died . ?died wikibase:timeValue ?date ; wikibase:timePrecision ?precision .
+        FILTER(?precision >= 9) BIND(YEAR(?date) AS ?year) BIND("died" AS ?relation) BIND(?item AS ?other) }
+      ?other rdfs:label ?label
+    }
+    BIND(LANG(?label) AS ?language)
   }
   FILTER(!BOUND(?language) || ?language IN (${LANGUAGES}))
   OPTIONAL { ?person owl:sameAs ?other ; a crm:E21 ; sdh-short:P9 ?name }
@@ -177,7 +183,6 @@ SELECT DISTINCT ?doc ?field ?text ?language ?type WHERE {
       { name: 'Wikidata', source: 'wiki', query: articles, pick: texts }] },
     { key: 'theses', tabs: [
       { name: 'Sudoc', source: 'idref', query: sudoc('Theses supervised by the person', '?doc aut:ths ?idRef') }] },
-    { key: 'kin', tabs: [{ name: 'Wikidata', source: 'wiki', query: wikidata, kind: 'relations', pick: relations('father', 'mother', 'parent', 'spouse', 'child', 'sibling', 'relative') }] },
     { key: 'academic', tabs: [{ name: 'Wikidata', source: 'wiki', query: wikidata, kind: 'relations', pick: relations('advisor', 'student') }] },
     { key: 'coauthors', tabs: [{ name: 'Sudoc', source: 'idref', query: coauthors, kind: 'persons' }] },
     { key: 'interests', tabs: [{ name: 'LINDAS', source: 'parliament', query: interests, kind: 'interests' }] },
@@ -230,13 +235,6 @@ SELECT DISTINCT ?doc ?field ?text ?language ?type WHERE {
   /* The other endpoints sometimes refuse a single request, so there is one more try after a pause. */
   const ask = (query) => ES.sparql(query).catch(() => new Promise(r => setTimeout(r, 4000)).then(() => ES.sparql(query)));
   const load = (p, t) => ask(queryOf(t))
-    .then(r => {
-      if (t.query === wikidata && has.onLife) {
-        const years = (k) => [...new Set(r.filter(x => x.relation === k && x.year).map(x => String(+x.year)))];
-        has.onLife({ item: (r.find(x => x.relation === 'born' || x.relation === 'died') || {}).other, place: relations('birthplace')(r)[0], born: years('born'), died: years('died') });
-      }
-      return r;
-    })
     /* An aggregate without any solution still returns one empty row; undated titles go to the end. */
     .then(r => t.pick ? t.pick(r) : r.filter(x => x.doc || x.person || x.mandate))
     .then(r => t.pick ? r : [...new Map(r.map(x => [x.doc || x.person || x.mandate, x])).values()])   /* a title can have two citations */
@@ -248,6 +246,12 @@ SELECT DISTINCT ?doc ?field ?text ?language ?type WHERE {
       if (el && !el.hidden) el.scrollIntoView({ behavior: 'instant' });
     });
 
+  const facts = (rows) => {
+    const years = (k) => [...new Set(rows.filter(x => x.relation === k && x.year).map(x => String(+x.year)))];
+    const self = rows.filter(x => x.relation === 'self');
+    return { item: (self[0] || {}).other, names: self.map(x => x.label), name: (relations('self')(rows.map(x => ({ ...x, name: '' })))[0] || {}).label, born: years('born'), died: years('died'),
+      place: relations('birthplace')(rows)[0], kin: relations('father', 'mother', 'parent', 'spouse', 'child', 'sibling', 'relative')(rows) };
+  };
   let started = false, follow = null;
   return {
     html: () => PANELS.map(p => `<div class="panel live" id="${p.key}Panel"${p.key === 'books' ? '' : ' hidden'}>
@@ -255,13 +259,25 @@ SELECT DISTINCT ?doc ?field ?text ?language ?type WHERE {
       <div class="live-rows"></div><p class="note"></p><div class="live-query"></div></div>`).join(''),
     mount() {
       PANELS.forEach(draw);
+      const all = PANELS.flatMap(p => p.tabs.map(t => [p, t]));
+      /* Everything except IdRef is found through the Wikidata item, so it waits for the check of the item. */
+      const checked = has.wikidata ? ask(wikidata()).then(r => has.onWikidata(facts(r))).catch(e => { console.error(e); return true; }) : Promise.resolve(true);
       if (started) {   /* after a change of language: LINDAS and Wikidata have texts per language */
-        PANELS.forEach(p => p.tabs.filter(t => typeof t.query === 'function').forEach(t => load(p, t)));
+        checked.then(ok => ok && all.filter(([, t]) => typeof t.query === 'function').forEach(([p, t]) => load(p, t)));
         return;
       }
       started = true;
+      const verdict = checked.then(ok => {
+        if (ok) return;
+        PANELS.forEach(p => {
+          p.tabs = p.tabs.filter(t => t.source === 'idref'); p.active = 0;
+          if (!p.tabs.length) document.getElementById(p.key + 'Panel')?.remove();
+        });
+        PANELS.splice(0, PANELS.length, ...PANELS.filter(p => p.tabs.length));
+        PANELS.forEach(draw);
+      });
       const queue = {};
-      PANELS.forEach(p => p.tabs.forEach(t => { queue[t.source] = (queue[t.source] || Promise.resolve()).then(() => load(p, t)); }));
+      all.forEach(([p, t]) => { queue[t.source] = (queue[t.source] || (t.source === 'idref' ? Promise.resolve() : verdict)).then(() => p.tabs.includes(t) ? load(p, t) : null); });
       /* keep the panel named in the address in view while panels above it appear, until the reader scrolls */
       follow = PANELS.find(p => location.hash === `#${p.key}Panel`);
       ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(e => addEventListener(e, () => { follow = null; }, { once: true, passive: true }));

@@ -93,6 +93,32 @@ ES.authority = (uri) => {
 /* Space-separated GROUP_CONCAT of owl:sameAs targets → authorities, Wikidata first. */
 ES.authorities = (uris) => (uris || '').split(' ').filter(Boolean).map(ES.authority)
   .sort((a, b) => (b.key === 'wikidata') - (a.key === 'wikidata') || a.uri.localeCompare(b.uri));
+/* ---------- comparing names: "Geer, de-Krieg, Carl Frédéric" with "Carl Frédéric de Geer" ---------- */
+const PARTICLES = new Set(['von', 'van', 'de', 'du', 'des', 'di', 'del', 'della', 'der', 'la', 'le', 'zu', 'zur', 'und', 'et', 'dit', 'the', 'of']);
+ES.words = (s) => String(s || '').toLowerCase().replace(/ß/g, 'ss').replace(/ø/g, 'o').replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/[ao]e|ue/g, m => m[0]).split(/[^a-z]+/).filter(w => w.length > 1 && !PARTICLES.has(w));
+ES.similar = (a, b) => {   /* at most one difference in five letters */
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > Math.max(a.length, b.length) / 5) return false;
+  let row = [...Array(b.length + 1).keys()];
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] !== b[j - 1]));
+    row = next;
+  }
+  return row[b.length] <= Math.max(a.length, b.length) / 5;
+};
+const nameParts = (name) => { const i = name.lastIndexOf(','); return i < 0 ? [name, ''] : [name.slice(0, i), name.slice(i + 1)]; };
+/* Does a word of our family name occur in one of the labels? Also "Jean-maire" in "Jeanmaire". */
+ES.sameFamilyName = (name, labels) => {
+  const family = ES.words(nameParts(name)[0]), whole = family.join('');
+  return !family.length || labels.some(l => { const w = ES.words(l); return family.some(f => w.some(x => ES.similar(f, x))) || (whole.length > 3 && w.join('').includes(whole)); });
+};
+/* The same person: the family name fits and the first given name, or any given name (for a father, "Jakob Heinrich" is "Heinrich"). */
+ES.sameName = (name, label, any = false) => {
+  const given = ES.words(nameParts(name)[1]).slice(0, any ? undefined : 1), w = ES.words(label);
+  return ES.sameFamilyName(name, [label]) && (!given.length || given.some(g => w.some(x => ES.similar(g, x) || (Math.min(g.length, x.length) > 2 && (x.startsWith(g) || g.startsWith(x))))));
+};
 ES.debounce = (fn, ms = 300) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 
 ES.loading = (el) => { el.innerHTML = `<div class="status"><span class="spinner"></span>${ES.t('common.loading')}</div>`; };
