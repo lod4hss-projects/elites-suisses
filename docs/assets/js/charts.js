@@ -117,7 +117,7 @@ ES.charts.hbar = function (el, data, opts = {}) {
 };
 
 /* Network. opts.arrows draws arrows from a to b, except for links with undirected. links: [{a, b, n, color?, kind?, undirected?}], nodes: [{id, label, href}]. Zoom with the wheel while holding Ctrl/Cmd, or with two fingers. */
-ES.charts.network = function (el, nodes, links, opts = {}) {
+ES.charts.network = function (el, nodes, links, opts = {}) {   /* a link may also have dash, a stroke-dasharray */
   const { svg, g, w, h } = frame(el, { height: opts.height || Math.max(400, Math.min(620, el.clientWidth * .7)), margin: { top: 0, right: 0, bottom: 0, left: 0 } });
   svg.style('overflow', 'hidden');
   const ns = nodes.map(d => ({ ...d, degree: 0 })), by = new Map(ns.map(d => [d.id, d]));
@@ -139,14 +139,17 @@ ES.charts.network = function (el, nodes, links, opts = {}) {
     .attr('markerWidth', 7).attr('markerHeight', 7).attr('markerUnits', 'userSpaceOnUse').attr('orient', 'auto').append('path').attr('d', 'M0 0 8 4 0 8z').attr('fill', '#7d90a3');
   /* an arrow ends at the edge of the circle */
   const back = l => opts.arrows && !l.undirected ? Math.min(.6, (r(l.target) + 1) / (Math.hypot(l.source.x - l.target.x, l.source.y - l.target.y) || 1)) : 0;
-  const line = view.selectAll('line').data(ls).join('line').attr('stroke', l => l.color || '#9fb0c0').attr('stroke-opacity', .6)
+  const line = view.selectAll('line').data(ls).join('line').attr('stroke', l => l.color || '#9fb0c0').attr('stroke-opacity', .6).attr('stroke-dasharray', l => l.dash || null)
     .attr('stroke-width', l => Math.min(8, .8 + Math.sqrt(l.n) * .7))
     .attr('x1', l => l.source.x).attr('y1', l => l.source.y)
     .attr('x2', l => l.target.x + (l.source.x - l.target.x) * back(l)).attr('y2', l => l.target.y + (l.source.y - l.target.y) * back(l));
   if (opts.arrows) line.attr('marker-end', l => l.undirected ? null : `url(#${el.id}Arrow)`);
   line.on('mousemove', (ev, l) => ES.tip.show(`<b>${ES.esc(l.source.label)}</b> ${opts.arrows && !l.undirected ? '→' : '–'} <b>${ES.esc(l.target.label)}</b>${l.kind ? `<br>${ES.esc(l.kind)}` : opts.unit ? `<br>${ES.fmt(l.n)} ${opts.unit}` : ''}`, ev))
     .on('mouseleave', () => ES.tip.hide());
-  const near = (a, b) => a === b || ls.some(l => (l.source === a && l.target === b) || (l.source === b && l.target === a));
+  /* neighbours of each person, so that hovering stays quick in large networks */
+  const nb = new Map(ns.map(d => [d, new Set([d])]));
+  ls.forEach(l => { nb.get(l.source).add(l.target); nb.get(l.target).add(l.source); });
+  const near = (a, b) => nb.get(a).has(b);
   const dot = view.selectAll('circle').data(ns).join('circle').attr('class', 'clickable').attr('r', r).attr('cx', d => d.x).attr('cy', d => d.y)
     .attr('fill', '#25415d').attr('stroke', '#fff').attr('stroke-width', 1)
     .on('click', (ev, d) => { location.href = d.href; })
