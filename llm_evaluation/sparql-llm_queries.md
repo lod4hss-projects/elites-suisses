@@ -255,7 +255,7 @@ WHERE {
   }
 }
 ```
-E18 - Which individuals were members of a parliamentary commission?
+E18 - How many individuals were members of a cantonal parliament?
 ```
 PREFIX crm: <http://www.cidoc-crm.org/cidoc-crm/>
 PREFIX sdh: <https://sdhss.org/ontology/core/>
@@ -268,7 +268,7 @@ WHERE {
     ?membership a sdh-slc:C5 ;
             sdh-slc:P1 ?person ;
 	sdh-slc:P2 ?group.
-?group sdh:P99 swel:g-ty14 .
+?group sdh:P99 swel:g-ty3 .
   }
 }
 ```
@@ -284,6 +284,8 @@ WHERE {
     ?birth crm:P98 swel:p50633 ;
             crm:P97 ?father ;
 	crm:P96 ?mother.
+    ?fatherLabel sdh-short:P9 ?fatherLabel .
+    ?mother sdh-short:P9 ?motherLabel .
   }
 }
 ```

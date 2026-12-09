@@ -1,0 +1,38 @@
+[
+  {
+    "kind": 1,
+    "language": "markdown",
+    "value": "# E01 List all individuals with a recorded birth date.",
+    "metadata": {}
+  },
+  {
+    "kind": 2,
+    "language": "sparql",
+    "value": "PREFIX crm: <http://www.cidoc-crm.org/cidoc-crm/>\nPREFIX sdh-short: <https://sdhss.org/ontology/shortcuts/>\nSELECT DISTINCT ?person ?personLabel ?birthDate\nWHERE {\n  GRAPH <https://swiss-elites.lod4hss.cloud/resource/> {\n    ?person a crm:E21 ;\n            sdh-short:P2 ?birthDate .\n    ?person sdh-short:P9 ?personLabel .\n  }\n}",
+    "metadata": {}
+  },
+  {
+    "kind": 1,
+    "language": "markdown",
+    "value": "# E02 How many individuals are documented in the database?",
+    "metadata": {}
+  },
+  {
+    "kind": 2,
+    "language": "sparql",
+    "value": "PREFIX crm: <http://www.cidoc-crm.org/cidoc-crm/>\n\nSELECT (COUNT(DISTINCT ?person) AS ?personCount)\nWHERE {\n  GRAPH <https://swiss-elites.lod4hss.cloud/resource/> {\n    ?person a crm:E21 .\n  }\n}",
+    "metadata": {}
+  },
+  {
+    "kind": 1,
+    "language": "markdown",
+    "value": "# E03 Which individuals were born in 1950?",
+    "metadata": {}
+  },
+  {
+    "kind": 2,
+    "language": "sparql",
+    "value": "PREFIX crm: <http://www.cidoc-crm.org/cidoc-crm/>\nPREFIX sdh-short: <https://sdhss.org/ontology/shortcuts/>\nSELECT DISTINCT ?person ?personLabel\nWHERE {\n  GRAPH <https://swiss-elites.lod4hss.cloud/resource/> {\n    ?person a crm:E21 ;\n            sdh-short:P2 ?birthDate ;\n            sdh-short:P9 ?personLabel .\n\n    FILTER(CONTAINS(STR(?birthDate), \"1950\"))\n  }\n}",
+    "metadata": {}
+  }
+]

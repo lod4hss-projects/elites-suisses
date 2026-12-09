@@ -1,5 +1,5 @@
 ﻿ID,Natural-language question,Difficulty,SPARQL challenge
-E01,List all individuals with a recorded birth date.,Easy,Basic graph pattern
+E01,List of all the outgoing triples of Alain Berset, born 1972,Easy,Basic graph pattern
 E02,How many individuals are documented in the database?,Easy,COUNT DISTINCT
 E03,Which individuals were born in 1950?,Easy,Date filter
 E04,Which individuals died before 2000?,Easy,Date comparison
@@ -7,16 +7,16 @@ E05,How many individuals have a recorded death date?,Easy,COUNT DISTINCT
 E06,Which individuals were born in Bern?,Easy,"Basic relationship, identify entity"
 E07,Which individuals studied at the University of Geneva?,Easy,"Basic relationship, identify entity"
 E08,Which individuals obtained a doctorate?,Easy,"Basic relationship, identify entity"
-E09,How many individuals obtained a university degree?,Easy,COUNT DISTINCT
+E09,Who are the children of Alain Berset, born 1972,"Basic relationship, identify entity"
 E10,Which individuals were members of the Swiss Federal Council?,Easy,"Basic relationship, identify entity"
-E11,Which individuals were born in Geneva?,Easy,"Basic graph pattern, place filter"
-E12,How many individuals have at least,Easy,COUNT DISTINCT
-E13,Which individuals were members of a political party?,Easy,Basic relationship
-E14,Which individuals were members of the Federal Council?,Easy,"Basic relationship, identify entity"
+E11,List all individuals with a recorded birth date.,Easy,"Basic graph pattern, place filter"
+E12,Which are the political parties?,Easy,Basic graph pattern
+E13,How many individuals were members of a political party?,Easy,Basic relationship
+E14,How many women are documented in the database?,Easy,"Basic relationship, COUNT DISTINCT"
 E15,Which individuals were born between 1900 and 1920?,Easy,Date range
-E16,How many individuals were born after 1950?,Easy,"COUNT, FILTER"
+E16,How many individuals were born in the 1950s?,Easy,"COUNT, FILTER"
 E17,Which individuals obtained a law degree?,Easy,"Basic relationship, identify entity"
-E18,Which individuals were members of a parliamentary commission?,Easy,Basic relationship
+E18,How many individuals were members of a cantonal parliament?,Easy,"COUNT DISTINCT, Basic relationship"
 E19,Who are the parents of Gustave Ador-Perdonnet?,Easy,"Basic relationship, identify entity"
 E20,What are the ten earliest recorded birth dates?,Easy,"ORDER BY, LIMIT"
 M01,How many individuals studied at each university?,Medium,"GROUP BY, COUNT"
