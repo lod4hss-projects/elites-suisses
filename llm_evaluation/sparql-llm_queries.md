@@ -284,7 +284,7 @@ WHERE {
     ?birth crm:P98 swel:p50633 ;
             crm:P97 ?father ;
 	crm:P96 ?mother.
-    ?fatherLabel sdh-short:P9 ?fatherLabel .
+    ?father sdh-short:P9 ?fatherLabel .
     ?mother sdh-short:P9 ?motherLabel .
   }
 }
