@@ -97,8 +97,10 @@ def wikidata(query):
 
 
 def words(s):
-    s = unicodedata.normalize('NFD', str(s).lower().replace('ß', 'ss'))
+    """Words of a name, folded as ES.words in core.js: "Kägi" and "Kaegi" are both "kagi"."""
+    s = unicodedata.normalize('NFD', str(s).lower().replace('ß', 'ss').replace('ø', 'o').replace('ł', 'l'))
     s = ''.join(c for c in s if not unicodedata.combining(c))
+    s = re.sub(r'[ao]e|ue', lambda m: m.group(0)[0], s)
     return [w for w in re.split(r'[^a-z]+', s) if len(w) > 1 and w not in PARTICLES]
 
 
