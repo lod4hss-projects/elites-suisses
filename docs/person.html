@@ -12,6 +12,7 @@
   <script src="assets/js/core.js"></script>
   <script src="assets/js/charts.js"></script>
   <script src="assets/js/live.js"></script>
+  <script src="assets/js/bne.js"></script>
 </head>
 <body data-section="persons.html">
 <main id="main">
@@ -84,6 +85,7 @@ ORDER BY ?year`,
 
 const D = {};
 let live = null;   /* panels from other sources, see assets/js/live.js */
+let bne = null;    /* records of the Biblioteca Nacional de España, see assets/js/bne.js */
 
 /* Portraits from Wikimedia Commons, cached in the repository with artist and licence; see scripts/portraits.py.
    Shown only once the check of the Wikidata item has passed, so that no picture of another person appears. */
@@ -240,6 +242,7 @@ function render() {
       <div class="panel"><h2>${ES.t('person.education')}</h2>
         <div id="education">${education()}</div><div id="educationQuery"></div>
       </div>
+      <div id="bneBox">${bne ? bne.html() : ''}</div>
       ${live.html()}
     </div>
     <aside>
@@ -267,6 +270,7 @@ function render() {
   timeline(document.getElementById('tl'), mand);
   ES.queryBox(document.getElementById('qbox'), Q.mandates);
   live.mount();
+  if (bne) bne.mount(document.getElementById('bneBox'));
 }
 
 ES.init(async () => {
@@ -279,6 +283,10 @@ ES.init(async () => {
     keys.forEach((k, i) => D[k] = res[i]);
     D.cached = portraits;
     render();
+    /* BNE records after the page: a missing graph or a slow answer must not hold it up */
+    const own = ES.bne(ID);
+    own.load().then(() => { bne = own; const el = document.getElementById('bneBox'); if (el) { el.innerHTML = bne.html(); bne.mount(el); } })
+      .catch(e => console.warn('BNE records:', e));
   } catch (e) { ES.fail(c, e); }
   document.addEventListener('es:lang', render);
   ES.onResize(() => timeline(document.getElementById('tl'), D.mandates || []));
