@@ -104,6 +104,7 @@ ES.dict = {
     'person.unil': 'Record in the UNIL database',
     'link.wikidata': 'Wikidata item', 'link.idref': 'Authority record in IdRef, the French higher-education authority file',
     'link.lindas': 'Entry in LINDAS, the Linked Data service of the Swiss Confederation',
+    'link.bne': 'Authority record of the Biblioteca Nacional de España (BNE)',
     'person.notfound': 'This person could not be found in the knowledge graph.',
     'person.none': 'No data recorded.',
 
@@ -407,6 +408,7 @@ ES.dict = {
     'person.unil': 'Fiche dans la base UNIL',
     'link.wikidata': 'Élément Wikidata', 'link.idref': 'Notice d’autorité dans IdRef, le référentiel de l’enseignement supérieur français',
     'link.lindas': 'Entrée dans LINDAS, le service de données liées de la Confédération',
+    'link.bne': 'Notice d’autorité de la Biblioteca Nacional de España (BNE)',
     'person.notfound': 'Cette personne est introuvable dans le graphe de connaissances.',
     'person.none': 'Aucune donnée enregistrée.',
 
@@ -710,6 +712,7 @@ ES.dict = {
     'person.unil': 'Eintrag in der UNIL-Datenbank',
     'link.wikidata': 'Wikidata-Datenobjekt', 'link.idref': 'Normdatensatz in IdRef, der Normdatei der französischen Hochschulen',
     'link.lindas': 'Eintrag in LINDAS, dem Linked-Data-Dienst des Bundes',
+    'link.bne': 'Normdatensatz der Biblioteca Nacional de España (BNE)',
     'person.notfound': 'Diese Person wurde im Wissensgraphen nicht gefunden.',
     'person.none': 'Keine Daten erfasst.',
 
