@@ -173,6 +173,7 @@ es:p76230 owl:sameAs bne:XX1257128 .
 es:p76254 owl:sameAs bne:XX1275697 .
 es:p76257 owl:sameAs bne:XX4751555 .
 es:p76285 owl:sameAs bne:XX1781797 .
+es:p76311 owl:sameAs bne:XX1195858 .
 es:p76314 owl:sameAs bne:XX5027895 .
 es:p76318 owl:sameAs bne:XX988793 .
 es:p76320 owl:sameAs bne:XX1332413 .
