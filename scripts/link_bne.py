@@ -45,11 +45,11 @@ ELITES = 'https://swiss-elites.lod4hss.cloud/wisski/endpoint/default_wisski_dist
 GRAPH = 'https://swiss-elites.lod4hss.cloud/resource/'
 NS = 'https://elites-suisses.lod4hss.org/resource/'
 BNE = 'https://datos.bne.es/resource/'
-# QLever first (as in portraits.py); the Wikidata Query Service if QLever refuses.
-WIKIDATA = ['https://qlever.dev/api/wikidata', 'https://query.wikidata.org/sparql']
+# The Wikidata Query Service first (a few dozen queries are within its limits); QLever if it refuses.
+WIKIDATA = ['https://query.wikidata.org/sparql', 'https://qlever.dev/api/wikidata']
 AGENT = 'bne-links/1.0 (one request at a time; python-urllib)'
-BATCH = 300
-PAUSE = 5   # seconds after each Wikidata request
+BATCH = 400
+PAUSE = 3   # seconds after each Wikidata request
 
 # owl:sameAs leads to a Wikidata item that is probably another person (the list of portraits.py)
 WRONG = set('''p50291 p50392 p51008 p51104 p52027 p52046 p55790 p56047 p56211 p60946 p61144 p61355 p61677 p62367 p62718
@@ -139,29 +139,35 @@ SELECT ?person ?name ?birth ?death ?item FROM <{GRAPH}> WHERE {{
     items = sorted({q for p in persons.values() for q in p['items']})
     print(f'  {len(persons)} persons, {len(items)} Wikidata items')
 
-    print('BNE identifiers (P950), names and years in Wikidata …')
+    print('BNE identifiers (P950) in Wikidata …')
     info = defaultdict(lambda: {'bne': set(), 'names': set(), 'born': set(), 'died': set()})
     for i in range(0, len(items), BATCH):
         values = ' '.join('wd:' + q for q in items[i:i + BATCH])
         for r in wikidata(f'''PREFIX wd: <http://www.wikidata.org/entity/>
 PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+SELECT ?item ?bne WHERE {{ VALUES ?item {{ {values} }} ?item wdt:P950 ?bne }}'''):
+            info[r['item'].rsplit('/', 1)[-1]]['bne'].add(r['bne'].strip())
+        print(f'  {min(i + BATCH, len(items))} of {len(items)} items, {len(info)} with a BNE identifier so far')
+
+    print('Names and years of these items …')
+    with_bne = sorted(info)
+    for i in range(0, len(with_bne), 100):
+        values = ' '.join('wd:' + q for q in with_bne[i:i + 100])
+        for r in wikidata(f'''PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
-SELECT ?item ?bne ?name ?born ?died WHERE {{
+SELECT ?item ?name ?born ?died WHERE {{
   VALUES ?item {{ {values} }}
-  ?item wdt:P950 ?bne .
-  OPTIONAL {{ {{ ?item rdfs:label ?name }} UNION {{ ?item skos:altLabel ?name }} }}
-  OPTIONAL {{ ?item wdt:P569 ?b BIND(YEAR(?b) AS ?born) }}
-  OPTIONAL {{ ?item wdt:P570 ?d BIND(YEAR(?d) AS ?died) }}
+  {{ ?item rdfs:label|skos:altLabel ?name }} UNION {{ ?item wdt:P569 ?b BIND(YEAR(?b) AS ?born) }} UNION {{ ?item wdt:P570 ?d BIND(YEAR(?d) AS ?died) }}
 }}'''):
             d = info[r['item'].rsplit('/', 1)[-1]]
-            d['bne'].add(r['bne'].strip())
             if r.get('name'):
                 d['names'].add(r['name'])
             for k in ('born', 'died'):
                 if r.get(k):
                     d[k].add(int(float(r[k])))
-        print(f'  {min(i + BATCH, len(items))} of {len(items)} items')
+        print(f'  {min(i + 100, len(with_bne))} of {len(with_bne)} items')
 
     candidates, skipped = [], []
     for pid, p in sorted(persons.items(), key=lambda x: int(x[0][1:])):
