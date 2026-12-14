@@ -36,6 +36,16 @@ Since December 2026 the graph links members of parliament to [LINDAS](https://li
 asks LINDAS for the declared interests with it, in one federated query. For members of parliament without this
 link the page takes their number from Wikidata (P1307) instead, which reaches five more members of the register.
 
+## Links to the Biblioteca Nacional de España (BNE)
+
+`docs/data/bne_links.csv` and `docs/data/bne_links.ttl` link persons to the authority records of the BNE
+(`owl:sameAs <https://datos.bne.es/resource/XX…>`). The link comes from Wikidata (P950), because the BNE refuses
+automated requests and its bibliographic dump on Zenodo (https://doi.org/10.5281/zenodo.24368266) holds no authority
+records. `python3 scripts/link_bne.py` keeps a link only if the Wikidata item fits our person (family name and years,
+the check of the person page), the identifier is a BNE authority (`XX` and digits), and no other person of our graph
+claims the same record; it prints the links it leaves out. Nothing is written to the triplestore: the `.ttl` file is to
+be imported into the graph, as for the LINDAS links. The person page shows the link (button "BNE") once it is in the graph.
+
 ## Queries to other sources
 
 The person page asks IdRef/Sudoc, the German National Library (DNB) and Wikidata live, through federated
