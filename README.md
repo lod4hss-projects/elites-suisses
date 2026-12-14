@@ -46,6 +46,22 @@ the check of the person page), the identifier is a BNE authority (`XX` and digit
 claims the same record; it prints the links it leaves out. Nothing is written to the triplestore: the `.ttl` file is to
 be imported into the graph, as for the LINDAS links. The person page shows the link (button "BNE") once it is in the graph.
 
+## Reception in Spain and Latin America (BNE records)
+
+`docs/data/bne_reception.ttl` holds the records of the BNE that name a person of `bne_links.csv` as main author
+(`bne:OP3003`), further author or contributor (`bne:OP3006`) or subject (`bne:OP3008`); the meanings are inferred
+from the records, because the BNE's own definitions are not reachable. Each record keeps its title (`P3002`),
+publisher (`P3001`), place (`P3003`), date (`P3006`), language (`dcterms:language`) and other literal properties;
+copies and the internal links to expressions and works are left out. The file is meant for the named graph
+`https://swiss-elites.lod4hss.cloud/bne/`, with source (Zenodo, https://doi.org/10.5281/zenodo.24368266),
+licence (CC BY 4.0) and date of extraction. `docs/data/bne_reception.csv` sums it up per person (records as author,
+contributor and subject; records in Spanish).
+
+`python3 scripts/bne_reception.py` reads the dump once (2 GB, about 23 GB of N-Triples) in byte ranges and keeps
+only these records, which takes about half an hour; run it again after `bne_links.csv` changes. Nothing is written
+to the triplestore. Once the graph is imported, the records can be asked through our endpoint with
+`FROM <https://swiss-elites.lod4hss.cloud/bne/>`, joined to the persons through their `owl:sameAs` to the BNE.
+
 ## Queries to other sources
 
 The person page asks IdRef/Sudoc, the German National Library (DNB) and Wikidata live, through federated
